@@ -93,9 +93,12 @@ type paneSummary struct {
 	ExitRetained      bool           `json:"exit_retained,omitempty"`
 }
 
+const MovePaneToExistingTab = "move_pane_to_existing_tab"
+
 type WorkspaceActionRequest struct {
 	Action       string                     `json:"action"`
 	TabID        string                     `json:"tab_id"`
+	TargetTabID  string                     `json:"target_tab_id,omitempty"`
 	BeforeTabID  string                     `json:"before_tab_id,omitempty"`
 	PaneID       string                     `json:"pane_id"`
 	RecentTabIDs []string                   `json:"recent_tab_ids,omitempty"`

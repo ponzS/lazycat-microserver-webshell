@@ -340,7 +340,14 @@ func (t *terminalTab) hasPane(paneID string) bool {
 	return false
 }
 
-func (t *terminalTab) removePane(paneID string) {
+func (t *terminalTab) detachPane(paneID string) {
+	active := t.ActivePaneID
+	if active == paneID {
+		active, _ = adjacentPaneID(t.Layout, paneID)
+	}
+	t.Layout = removePaneFromLayoutNode(t.Layout, paneID)
+	t.ActivePaneID = firstExistingPaneID(active, collectLayoutPaneIDs(t.Layout, nil))
+
 	next := t.PaneIDs[:0]
 	for _, id := range t.PaneIDs {
 		if id != paneID {
