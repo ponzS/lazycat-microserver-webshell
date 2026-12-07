@@ -672,7 +672,12 @@
           </label>
           <label class="settings-service-forward-field settings-service-forward-field-full">
             <span>{{ $t('路径或查询参数') }}</span>
-            <input id="serviceForwardPathInput" type="text" autocomplete="off" placeholder="{{ $t('/ 或 /base?x=1') }}" />
+            <input id="serviceForwardPathInput" type="text" autocomplete="off" placeholder="{{ $t('/base?x=1 或 x=1') }}" />
+          </label>
+          <label class="settings-switch-row settings-service-forward-switch" for="serviceForwardHostHeaderInput">
+            <span class="settings-switch-label">{{ $t('Host 使用后端地址') }}</span>
+            <input class="settings-switch-input" id="serviceForwardHostHeaderInput" type="checkbox" />
+            <span class="settings-switch" aria-hidden="true"></span>
           </label>
           <label class="settings-service-forward-field">
             <span>{{ $t('显示名称') }}</span>

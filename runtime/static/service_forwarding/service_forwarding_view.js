@@ -11,6 +11,7 @@ export function createServiceForwardingView({
     editorScrim: byID("serviceForwardEditorScrim"),
     form: byID("serviceForwardForm"),
     formTitle: byID("serviceForwardFormTitle"),
+    hostHeaderInput: byID("serviceForwardHostHeaderInput"),
     hostInput: byID("serviceForwardHostInput"),
     iconInput: byID("serviceForwardIconInput"),
     list: byID("serviceForwardList"),
@@ -40,6 +41,7 @@ export function createServiceForwardingView({
     elements.portStepUp,
     elements.portStepDown,
     elements.pathInput,
+    elements.hostHeaderInput,
     elements.titleInput,
     elements.subdomainInput,
     elements.iconInput,
@@ -60,7 +62,7 @@ export function createServiceForwardingView({
     isEditorOpen() {
       return Boolean(elements.editor && !elements.editor.hidden);
     },
-    openEditor({ editing = false, upstream = {}, title = "", subdomain = "", skipAuth = false, physicalTarget = false } = {}) {
+    openEditor({ editing = false, upstream = {}, title = "", subdomain = "", forwardHost = false, skipAuth = false, physicalTarget = false } = {}) {
       if (elements.editor) {
         elements.editor.hidden = false;
       }
@@ -81,6 +83,9 @@ export function createServiceForwardingView({
       setValue(elements.titleInput, title);
       setValue(elements.subdomainInput, subdomain);
       setValue(elements.iconInput, "");
+      if (elements.hostHeaderInput) {
+        elements.hostHeaderInput.checked = forwardHost;
+      }
       if (elements.skipAuthInput) {
         elements.skipAuthInput.checked = skipAuth === true;
       }
@@ -97,6 +102,7 @@ export function createServiceForwardingView({
         title: elements.titleInput?.value,
         subdomain: elements.subdomainInput?.value,
         iconFile: elements.iconInput?.files?.[0] || null,
+        forwardHost: elements.hostHeaderInput?.checked === true,
         skipAuth: elements.skipAuthInput?.checked === true,
       };
     },
@@ -185,6 +191,9 @@ export function createServiceForwardingView({
       setValue(elements.titleInput, "");
       setValue(elements.subdomainInput, "");
       setValue(elements.iconInput, "");
+      if (elements.hostHeaderInput) {
+        elements.hostHeaderInput.checked = false;
+      }
       if (elements.skipAuthInput) {
         elements.skipAuthInput.checked = false;
       }
