@@ -13,6 +13,7 @@ export function createWorkspaceStateApplyController({
   clearRestartTabForReload = () => {},
   readRequestedTab = () => "",
   resizeOnInitialNavigation = false,
+  resizeOnMount = false,
   setWorkspaceGenerationFromState = () => false,
   destroyLocalHistory = () => Promise.resolve(false),
   closeTab = () => {},
@@ -44,6 +45,7 @@ export function createWorkspaceStateApplyController({
   let disposed = false;
   let revision = 0;
   let initialNavigation = resizeOnInitialNavigation;
+  let mountResizePending = resizeOnMount;
   let openingResizeGeneration = null;
   const lifecycle = lifecycleFactory(lifecycleOptions);
 
@@ -203,6 +205,7 @@ export function createWorkspaceStateApplyController({
             focus,
             rememberRecent: !stateRecentTabIds,
             resizeForSelection: resizeForOpening,
+            resizeForMount: mountResizePending && !resizeForOpening,
             openingSelectedTab: resizeForOpening,
           });
           const appliedRecentTabIds = getRecentTabIds();
@@ -212,6 +215,7 @@ export function createWorkspaceStateApplyController({
         } else {
           clearActiveTab();
         }
+        mountResizePending = false;
         updateEmptyState();
         scheduleOverviewRender();
         lifecycle.scheduleFrame(() => {
@@ -250,6 +254,7 @@ export function createWorkspaceStateApplyController({
     runApplying,
     setOpeningResize(generation, requested) {
       initialNavigation = false;
+      mountResizePending = false;
       openingResizeGeneration = requested ? generation : null;
     },
   });

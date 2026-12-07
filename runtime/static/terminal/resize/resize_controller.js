@@ -75,8 +75,8 @@ export function createTerminalResizeController({
 } = {}) {
   let disposed = false;
   const ownedSessions = new Set();
-  // A terminal gesture, divider drag or user-selected tab can create an entry. A matching server ACK turns
-  // the one-shot takeover into permission to update that connection's existing grant.
+  // A gesture, tab selection or mobile mount can request authority. A matching
+  // server ACK grants the connection permission to update the PTY size.
   const resizeAuthority = new WeakMap();
   const replayedSizeEpoch = new WeakSet();
   let pendingTabResize = null;
@@ -154,6 +154,19 @@ export function createTerminalResizeController({
   const dimensionsEqual = (session, dimensions) => terminalDimensionsEqual(session, dimensions, getPixelSize);
   const isMeasurable = (session) => terminalPaneIsMeasurable(session, isHostElement);
   const isVisible = (session) => session?.tabId === getActiveTabId() && isMeasurable(session);
+  const measureFitTarget = (session) => {
+    const dimensions = session.fitAddon?.proposeDimensions?.();
+    if (!dimensions || dimensions.cols <= 0 || dimensions.rows <= 0) return null;
+    const cols = Math.max(1, Math.floor(Number(dimensions.cols) || 0));
+    const rows = Math.max(1, Math.floor(Number(dimensions.rows) || 0));
+    const canvas = session.term?.renderer?.canvasSize?.(cols, rows);
+    return {
+      cols,
+      rows,
+      pixelWidth: Math.max(0, Math.floor(Number(canvas?.pixelWidth) || 0)),
+      pixelHeight: Math.max(0, Math.floor(Number(canvas?.pixelHeight) || 0)),
+    };
+  };
   const canvasMatchesExpectedSize = (session, dimensions = size(session)) => (
     terminalCanvasMatchesExpectedSize(session, dimensions, { getPixelSize, isCanvasElement })
   );
@@ -1403,11 +1416,25 @@ export function createTerminalResizeController({
     const appliedEpoch = normalizeTerminalResizeEpoch(session.appliedResizeEpoch) || "0";
     const selectionIsStale = selectionEpoch != null && selectionEpoch !== appliedEpoch;
     if (selectionIsStale) selection.panes.delete(session);
-    const resizeForSelection = selectionEpoch !== undefined && !selectionIsStale
+    const selectionReady = selectionEpoch !== undefined && !selectionIsStale
       && isVisible(session)
       && !session.resizeConnectionTransitionPending
       && isSocketOpen(session)
       && isReplayCommitted(session);
+    const selectionTarget = selectionReady ? measureFitTarget(session) : null;
+    if (selectionReady && !selectionTarget) return failedTerminalFit(isMeasurable(session));
+    const resizeForSelection = selectionReady && (
+      !selection.resizeForMount || !terminalResizeTargetsMatch(selectionTarget, {
+        cols: session.serverCols,
+        rows: session.serverRows,
+        pixelWidth: session.serverPixelWidth,
+        pixelHeight: session.serverPixelHeight,
+      })
+    );
+    if (selectionReady) {
+      selection.panes.delete(session);
+      if (!selection.panes.size) pendingTabResize = null;
+    }
     if (!resizeForSelection && !resizeAuthority.has(session) && session.term?.wasmTerm?.isRemote && isReplayCommitted(session)) {
       // A follower's DOM viewport can differ from the shared PTY. Display the
       // authoritative grid; only user intent may request a different grid.
@@ -1427,31 +1454,19 @@ export function createTerminalResizeController({
       return finishFollowerFit();
     }
     return measureTask("resize/fit", () => {
-      const dimensions = session.fitAddon?.proposeDimensions?.();
-      if (!dimensions || dimensions.cols <= 0 || dimensions.rows <= 0) {
+      const targetDimensions = selectionTarget || measureFitTarget(session);
+      if (!targetDimensions) {
         return failedTerminalFit(isMeasurable(session));
       }
       if (resizeForSelection) {
-        pendingTabResize.panes.delete(session);
-        if (!pendingTabResize.panes.size) pendingTabResize = null;
         beginSizeClaim(session);
         shouldClaimSize = true;
       }
-      const fittedDimensions = {
-        cols: Math.max(1, Math.floor(Number(dimensions.cols) || 0)),
-        rows: Math.max(1, Math.floor(Number(dimensions.rows) || 0)),
-      };
+      const fittedDimensions = { cols: targetDimensions.cols, rows: targetDimensions.rows };
       const sizeBefore = size(session);
       const canvasBefore = terminalCanvasSize(session);
       const canvasNeedsResize = !canvasMatchesExpectedSize(session, fittedDimensions);
       const dimensionsWillChange = !dimensionsEqual(session, fittedDimensions) || canvasNeedsResize;
-      const targetCanvas = session.term?.renderer?.canvasSize?.(fittedDimensions.cols, fittedDimensions.rows);
-      const targetDimensions = {
-        cols: fittedDimensions.cols,
-        rows: fittedDimensions.rows,
-        pixelWidth: Math.max(0, Math.floor(Number(targetCanvas?.pixelWidth) || 0)),
-        pixelHeight: Math.max(0, Math.floor(Number(targetCanvas?.pixelHeight) || 0)),
-      };
       // The ACK's old-grid boundary must finish before a later DOM fit can
       // replace it. Keep the new intent and resume after the native commit.
       if (session.resizeFenceAckReceived) {
@@ -2167,13 +2182,14 @@ export function createTerminalResizeController({
     return true;
   };
 
-  const scheduleVisibleTab = (tab, { immediate = false, resizeForSelection = false } = {}) => {
+  const scheduleVisibleTab = (tab, { immediate = false, resizeForSelection = false, resizeForMount = false } = {}) => {
     if (disposed || !tab) {
       return false;
     }
-    if (resizeForSelection && tab === getCurrentTab()) {
+    if ((resizeForSelection || resizeForMount) && tab === getCurrentTab()) {
       pendingTabResize = {
         tab,
+        resizeForMount,
         panes: new Map([...tab.panes.values()].filter(session => !session.closed && !session.exitExpected).map(session => [
           session,
           replayedSizeEpoch.has(session) ? normalizeTerminalResizeEpoch(session.appliedResizeEpoch) || "0" : null,

@@ -2398,10 +2398,11 @@ export function startGlobalRuntime() {
     readRestartTabForName: (name) => readRestartTabForName(name),
     clearRestartTabForReload: () => clearRestartTabForReload(),
     readRequestedTab: () => new URLSearchParams(window.location.search).get("tab") || "",
-    // A top-level navigation opens a terminal. Reload, history restoration
-    // and embedded previews only recover the shared size.
+    // A top-level navigation opens a terminal. An Android WebShell can also
+    // remount after a screen change while restoring an existing workspace.
     resizeOnInitialNavigation: !restoredWorkspace && !isEmbedMode && window === window.top
       && window.performance?.getEntriesByType?.("navigation")[0]?.type === "navigate",
+    resizeOnMount: !isEmbedMode && isAndroidPlatform(navigator),
     setWorkspaceGenerationFromState: (state) => setWorkspaceGenerationFromState(state),
     closeTab: (tabId, options) => closeTab(tabId, options),
     createTab: (options) => createTab(options),

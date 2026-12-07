@@ -63,6 +63,7 @@ export function createWorkspaceTabActivationController({
     remember = true,
     rememberRecent = true,
     resizeForSelection = false,
+    resizeForMount = false,
     openingSelectedTab = false,
   } = {}) => {
     const tab = tabRegistry.get(tabId);
@@ -136,6 +137,7 @@ export function createWorkspaceTabActivationController({
             scheduleVisibleTabResize(tab, {
               immediate: shouldPersistActiveTab,
               resizeForSelection: resizeForSelection && (openingSelectedTab || (!wasActive && !isApplyingWorkspaceState())),
+              resizeForMount,
             });
           }
         }),
