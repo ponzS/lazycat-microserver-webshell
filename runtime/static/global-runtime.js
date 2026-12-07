@@ -683,6 +683,7 @@ export function startGlobalRuntime() {
   const attachments = createAttachmentsController({
     documentObject: document,
     windowObject: window,
+    getActiveSession: () => activeSession(),
     getContext: () => ({
       targetName: getActiveName(),
       isClient: isClientInstanceName(getActiveName()),
@@ -701,8 +702,8 @@ export function startGlobalRuntime() {
     showToast: (message) => showToast(message),
     copyText: (text) => terminalClipboard?.copyText(text) || false,
     isMobileLayout: () => isMobileLayout(),
-    shouldPasteSelectedFiles: () => isMobileLayout() || isTouchShortcutLayout(),
-    ingestSelectedFiles: (files) => appPaste?.handleDroppedFiles(activeSession(), files) || { handled: false },
+    shouldPasteSelectedFiles: () => usesMobilePaste(),
+    ingestSelectedFiles: (files, session) => appPaste?.handleDroppedFiles(session, files) || { handled: false },
     measureTask: (name, task) => measurePerformanceTask(name, task),
     recordPerformanceTask: (name, duration) => recordPerformanceTask(name, duration),
     now: () => performanceTaskNow(),
@@ -1114,6 +1115,7 @@ export function startGlobalRuntime() {
     },
     reassertSessionSize: (session) => terminalResize?.reassertSize(session, { force: true }),
     focusForNativePaste: (session) => terminalIME?.focusForNativePaste(session),
+    usesNativePasteFallback: () => usesMobilePaste(),
     pasteFiles: (session, files) => appPaste?.handleClipboardFiles(session, files).completion || false,
     prepareSelectionManager: (session) => terminalSelection?.prepareManager(session),
     dragThresholdPx: desktopSelectionCopyMoveThresholdPx,
@@ -1413,6 +1415,9 @@ export function startGlobalRuntime() {
   const isForcePCModeActive = () => layoutController?.isForcePCModeActive() === true;
   const isMobileLayout = () => layoutController?.isMobileLayout() === true;
   const isTouchShortcutLayout = () => layoutController?.isTouchShortcutLayout() === true;
+  const usesMobilePaste = () => !isForcePCModeActive() && (
+    isMobileLayout() || isTouchShortcutLayout() || isAndroidPlatform(navigator) || isIOSPlatform(navigator)
+  );
   const isDesktopShortcutBarLayout = () => layoutController?.isDesktopShortcutBarLayout() === true;
   const isTouchSelectionLayout = () => layoutController?.isTouchSelectionLayout() === true;
   const requiresTouchKeyboardDoubleTap = () => layoutController?.requiresTouchKeyboardDoubleTap() === true;

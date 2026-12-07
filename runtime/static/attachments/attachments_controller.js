@@ -47,6 +47,7 @@ export function createAttachmentsController({
   view = createAttachmentsView({ documentObject, windowObject }),
   lifecycleFactory = createAttachmentsLifecycle,
   getContext = () => ({}),
+  getActiveSession = () => null,
   getTabHost = () => null,
   prepareOverlayOpen = () => {},
   focusTerminal = () => {},
@@ -78,7 +79,7 @@ export function createAttachmentsController({
   let browserRestoreFallback = null;
   let browserEdgeSwipe = null;
   let clipboardReadGeneration = 0;
-  let pendingFileClipboard = null;
+  let pendingFileSelection = null;
   let uploadSequence = 0;
   const uploads = new Map();
   let focusGeneration = 0;
@@ -724,38 +725,43 @@ export function createAttachmentsController({
   };
 
   const reserveFileClipboard = () => {
-    pendingFileClipboard?.reject?.();
-    pendingFileClipboard = null;
     try {
-      pendingFileClipboard = clipboard.createReservation?.() || null;
+      return clipboard.createReservation?.() || null;
     } catch {
-      pendingFileClipboard = null;
+      return null;
     }
   };
 
-  const consumeFileClipboard = () => {
-    const reservation = pendingFileClipboard;
-    pendingFileClipboard = null;
-    return reservation;
+  const cancelFileSelection = () => {
+    pendingFileSelection?.clipboardReservation?.reject?.();
+    pendingFileSelection = null;
   };
 
-  const cancelFileClipboard = () => {
-    pendingFileClipboard?.reject?.();
-    pendingFileClipboard = null;
+  const uploadAndPasteFiles = (files, session) => {
+    const ingested = ingestSelectedFiles(files, session);
+    if (ingested?.handled) return ingested;
+    showToast("没有可用的当前终端。");
+    return false;
   };
 
   const importFromClipboard = async () => {
     const generation = ++clipboardReadGeneration;
+    const pastePaths = shouldPasteSelectedFiles();
+    const session = pastePaths ? getActiveSession() : null;
+    const context = currentContext();
     try {
       const files = await clipboard.readFiles();
       if (disposed || generation !== clipboardReadGeneration) {
         return false;
       }
       closeDialog({ focus: false });
-      return Boolean(uploadAttachments(files, { source: "clipboard" }));
+      if (pastePaths) return Boolean(uploadAndPasteFiles(files, session));
+      return Boolean(uploadAttachments(files, { source: "clipboard", context }));
     } catch (error) {
       if (!disposed && generation === clipboardReadGeneration) {
-        showToast(error?.message || "剪贴板读取失败。");
+        if (!pastePaths || error?.code !== "clipboard_read_unavailable") {
+          showToast(error?.message || "剪贴板读取失败。");
+        }
         closeDialog({ focus: true });
       }
       return false;
@@ -766,42 +772,41 @@ export function createAttachmentsController({
     if (disposed) {
       return false;
     }
+    cancelFileSelection();
+    const pastePaths = shouldPasteSelectedFiles();
+    pendingFileSelection = {
+      pastePaths,
+      context: currentContext(),
+      session: pastePaths ? getActiveSession() : null,
+      clipboardReservation: pastePaths ? null : reserveFileClipboard(),
+    };
     closeDialog({ focus: false });
-    if (shouldPasteSelectedFiles()) {
-      cancelFileClipboard();
-    } else {
-      reserveFileClipboard();
-    }
     view.openFilePicker?.();
     return true;
   };
 
   const handleFileInputChange = () => {
+    const selection = pendingFileSelection;
+    pendingFileSelection = null;
     const files = view.consumeInputFiles?.() || [];
-    if (shouldPasteSelectedFiles()) {
-      cancelFileClipboard();
-      const ingested = ingestSelectedFiles(files);
-      view.blurFileInput?.();
-      scheduleFocus(focusTerminal);
-      if (ingested?.handled) {
-        return ingested;
-      }
-      return uploadAttachments(files, {
-        source: "file",
-        copyPaths: false,
-      });
-    }
-    const uploadID = uploadAttachments(files, {
-      source: "file",
-      clipboardReservation: consumeFileClipboard(),
-    });
     view.blurFileInput?.();
     scheduleFocus(focusTerminal);
-    return uploadID;
+    if (!selection || files.length === 0) {
+      selection?.clipboardReservation?.reject?.();
+      return false;
+    }
+    if (selection.pastePaths) {
+      return uploadAndPasteFiles(files, selection.session);
+    }
+    return uploadAttachments(files, {
+      source: "file",
+      context: selection.context,
+      clipboardReservation: selection.clipboardReservation,
+    });
   };
 
   const handleFileInputCancel = () => {
-    cancelFileClipboard();
+    cancelFileSelection();
     view.blurFileInput?.();
     scheduleFocus(focusTerminal);
   };
@@ -825,7 +830,7 @@ export function createAttachmentsController({
 
   const handleTargetChange = () => {
     clipboardReadGeneration += 1;
-    cancelFileClipboard();
+    cancelFileSelection();
     closeAll({ focus: false });
     const targetName = currentContext().targetName;
     for (const upload of [...uploads.values()]) {
@@ -837,6 +842,7 @@ export function createAttachmentsController({
 
   const handleTabRemoved = (tabId) => {
     const normalizedTabID = String(tabId || "").trim();
+    if (pendingFileSelection?.context.tabId === normalizedTabID) cancelFileSelection();
     for (const upload of [...uploads.values()]) {
       if (upload.tabId === normalizedTabID) {
         removeUpload(upload.id);
@@ -951,7 +957,7 @@ export function createAttachmentsController({
       browserRequestGeneration += 1;
       clipboardReadGeneration += 1;
       clearFocusTimer();
-      cancelFileClipboard();
+      cancelFileSelection();
       lifecycle.dispose?.();
       for (const id of [...uploads.keys()]) {
         removeUpload(id);
@@ -988,7 +994,7 @@ export function createAttachmentsController({
         },
         dialogOpen,
         disposed,
-        pendingFileClipboard: Boolean(pendingFileClipboard),
+        pendingFileClipboard: Boolean(pendingFileSelection?.clipboardReservation),
         started,
         uploads: [...uploads.values()].map((upload) => ({
           copyFailed: upload.copyFailed,
