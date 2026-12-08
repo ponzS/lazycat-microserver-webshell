@@ -4,6 +4,7 @@ import {
   DEFAULT_TERMINAL_SCROLLBACK,
   MAX_TERMINAL_LINE_HEIGHT_PERCENT,
   MAX_TERMINAL_FONT_SIZE,
+  MAX_TERMINAL_HORIZONTAL_PADDING,
   MAX_TERMINAL_SCROLLBACK,
   MIN_TERMINAL_LINE_HEIGHT_PERCENT,
   MIN_TERMINAL_FONT_SIZE,
@@ -53,6 +54,7 @@ export function createSettingsView({
     fontInput: byID("settingsFontInput"),
     fontSizeInput: byID("settingsFontSizeInput"),
     fontSizeResetButton: byID("settingsFontSizeResetButton"),
+    horizontalPaddingInput: byID("settingsHorizontalPaddingInput"),
     cursorStyleSelect: byID("settingsCursorStyleSelect"),
     smoothCursorToggle: byID("settingsSmoothCursorToggle"),
     lineHeightInput: byID("settingsLineHeightInput"),
@@ -363,6 +365,9 @@ export function createSettingsView({
     readFontSize() {
       return readInteger(elements.fontSizeInput, MIN_TERMINAL_FONT_SIZE, MAX_TERMINAL_FONT_SIZE, "字号");
     },
+    readHorizontalPadding() {
+      return readInteger(elements.horizontalPaddingInput, 0, MAX_TERMINAL_HORIZONTAL_PADDING, "左右内边距");
+    },
     readMobileShortcutDraft() {
       return {
         type: selectedMobileShortcutType(),
@@ -554,6 +559,9 @@ export function createSettingsView({
     },
     setFontSize(value) {
       if (elements.fontSizeInput) elements.fontSizeInput.value = String(value || DEFAULT_TERMINAL_FONT_SIZE);
+    },
+    setHorizontalPadding(value) {
+      if (elements.horizontalPaddingInput) elements.horizontalPaddingInput.value = String(value);
     },
     setCursorStyle(value) {
       if (elements.cursorStyleSelect) elements.cursorStyleSelect.value = value;

@@ -4,6 +4,7 @@ export const DEFAULT_TERMINAL_FONT_SIZE = 16;
 export const DEFAULT_TERMINAL_CURSOR_STYLE = "block";
 export const MIN_TERMINAL_FONT_SIZE = 10;
 export const MAX_TERMINAL_FONT_SIZE = 32;
+export const MAX_TERMINAL_HORIZONTAL_PADDING = 64;
 export const DEFAULT_TERMINAL_SCROLLBACK = 5000;
 export const MIN_TERMINAL_SCROLLBACK = 100;
 export const MAX_TERMINAL_SCROLLBACK = 100000;
@@ -753,6 +754,17 @@ export function readStoredBoolean(storage, key, fallback = false) {
   } catch (error) {
     return fallback;
   }
+}
+
+export function readStoredTerminalHorizontalPadding(storage, key) {
+  try {
+    const value = Number(storage?.getItem?.(key));
+    if (Number.isSafeInteger(value) && value >= 0 && value <= MAX_TERMINAL_HORIZONTAL_PADDING) {
+      return value;
+    }
+  } catch (error) {
+  }
+  return 0;
 }
 
 export function buildTerminalFontFamily(selectedFont, symbolFont) {

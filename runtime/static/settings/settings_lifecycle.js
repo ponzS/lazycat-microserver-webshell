@@ -53,6 +53,7 @@ export function createSettingsLifecycle({
       listen(elements.fontSizeInput, "input", handlers.onFontSizeInput);
       listen(elements.fontSizeInput, "change", handlers.onFontSizeChange);
       listen(elements.fontSizeResetButton, "click", handlers.onFontSizeReset);
+      listen(elements.horizontalPaddingInput, "change", handlers.onHorizontalPaddingChange);
       listen(elements.cursorStyleSelect, "change", handlers.onCursorStyleChange);
       listen(elements.smoothCursorToggle, "change", handlers.onSmoothCursorChange);
       listen(elements.lineHeightInput, "input", handlers.onLineHeightInput);

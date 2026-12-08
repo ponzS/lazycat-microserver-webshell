@@ -729,6 +729,9 @@ export function startGlobalRuntime() {
     onTerminalCursorStyleChange: (style) => terminalRenderer?.applyCursorStyle(style),
     onTerminalSmoothCursorChange: () => terminalRenderer?.refreshCursorMotions(),
     onTerminalFontSizeChange: (fontSize) => terminalMetrics?.applyFontSize(fontSize),
+    onTerminalHorizontalPaddingChange: (value) => {
+      terminalArea.style.setProperty("--terminal-horizontal-padding", `${value}px`);
+    },
     onTerminalScrollbackChange: (previousScrollback, nextScrollback) => (
       terminalMetrics?.applyScrollbackChange(previousScrollback, nextScrollback)
     ),

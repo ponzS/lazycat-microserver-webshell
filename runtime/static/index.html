@@ -321,6 +321,21 @@
                   <h3 id="settingsLineHeightTitle">{{ $t('显示') }}</h3>
                 </div>
                 <div class="settings-number-row">
+                  <label class="settings-number-label" for="settingsHorizontalPaddingInput">
+                    <span id="settingsHorizontalPaddingLabel">{{ $t('左右内边距') }}</span>
+                    <span id="settingsHorizontalPaddingDescription">{{ $t('每侧 0–64px，默认 0px。状态仅保存在本地。') }}</span>
+                  </label>
+                  <div class="settings-number-control">
+                    <div class="settings-number-stepper">
+                      <input class="settings-number-input" id="settingsHorizontalPaddingInput" type="number" min="0" max="64" step="1" value="0" inputmode="numeric" aria-labelledby="settingsHorizontalPaddingLabel" aria-describedby="settingsHorizontalPaddingDescription" />
+                      <div class="settings-number-stepper-buttons">
+                        <button class="settings-number-stepper-button up" type="button" data-number-step="up" data-number-target="settingsHorizontalPaddingInput" aria-label="{{ $t('增加左右内边距') }}"></button>
+                        <button class="settings-number-stepper-button down" type="button" data-number-step="down" data-number-target="settingsHorizontalPaddingInput" aria-label="{{ $t('减少左右内边距') }}"></button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="settings-number-row">
                   <label class="settings-number-label" for="settingsLineHeightInput">
                     <span>{{ $t('行间距') }}</span>
                     <span>{{ $t('按百分比调整终端行高，100% 为默认，增大后同屏显示行数会减少。') }}</span>

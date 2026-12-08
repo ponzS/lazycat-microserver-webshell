@@ -27,6 +27,7 @@ import {
   normalizeTerminalCursorStyle,
   readStoredBoolean,
   readStoredTerminalFontSize,
+  readStoredTerminalHorizontalPadding,
   resolveMobileShortcutInputData,
   serializeDesktopShortcuts,
   serializeMobileShortcutRows,
@@ -79,6 +80,7 @@ export function createSettingsController({
   onTerminalCursorStyleChange = noop,
   onTerminalSmoothCursorChange = noop,
   onTerminalFontSizeChange = noop,
+  onTerminalHorizontalPaddingChange = noop,
   onTerminalScrollbackChange = noop,
   onTerminalLineHeightChange = noop,
   onDesktopShortcutsBarChange = noop,
@@ -97,6 +99,8 @@ export function createSettingsController({
   const smoothCursorStorageKey = `${storagePrefix}.smoothCursorEnabled`;
   const legacyPCLayoutStorageKey = `${storagePrefix}.legacyPCLayout`;
   const mobileRemoteDesktopStorageKey = "lightos-mobile-remote-desktop-enabled";
+  const horizontalPaddingStorageKey = `${storagePrefix}.terminalHorizontalPadding`;
+  let terminalHorizontalPadding = readStoredTerminalHorizontalPadding(storage, horizontalPaddingStorageKey);
   let snapshot = cloneSettingsSnapshot({
     terminalCursorStyle: DEFAULT_TERMINAL_CURSOR_STYLE,
     terminalSmoothCursorEnabled: readStoredBoolean(storage, smoothCursorStorageKey, true),
@@ -891,6 +895,22 @@ export function createSettingsController({
     },
     onFontSizeChange: saveFontSizeFromInput,
     onFontSizeReset: () => controller.setTerminalFontSize(DEFAULT_TERMINAL_FONT_SIZE),
+    onHorizontalPaddingChange: () => {
+      let value;
+      try {
+        value = view.readHorizontalPadding();
+      } catch (error) {
+        view.setHorizontalPadding?.(terminalHorizontalPadding);
+        view.setFeedback?.(error.message, "error");
+        return;
+      }
+      view.setHorizontalPadding?.(value);
+      view.setFeedback?.("");
+      if (value === terminalHorizontalPadding) return;
+      terminalHorizontalPadding = value;
+      persistLocal(horizontalPaddingStorageKey, value);
+      onTerminalHorizontalPaddingChange(value);
+    },
     onCursorStyleChange: (event) => {
       const value = normalizeTerminalCursorStyle(event.target?.value);
       if (value === snapshot.terminalCursorStyle) return;
@@ -1263,6 +1283,7 @@ export function createSettingsController({
       renderThemeSettings();
       renderServiceForwarding();
       syncView();
+      view.setHorizontalPadding?.(terminalHorizontalPadding);
       view.setFeedback?.("");
       view.open?.();
       view.syncMobileNavigation?.({ isMobile: isMobileLayout(), mobileView });
@@ -1311,6 +1332,8 @@ export function createSettingsController({
       syncView();
       notifyChanges(snapshot, snapshot, { force: true });
       onTerminalFontSizeChange(snapshot.terminalFontSize, snapshot.terminalFontSize);
+      view.setHorizontalPadding?.(terminalHorizontalPadding);
+      onTerminalHorizontalPaddingChange(terminalHorizontalPadding);
       onForcePCModeChange(snapshot.forcePCModeEnabled);
       onLegacyPCLayoutChange(snapshot.legacyPCLayoutEnabled);
       initializeClientSettingsEntry();

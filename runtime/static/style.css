@@ -785,11 +785,6 @@ body.split-resize-active * {
   background: var(--terminal-bg);
 }
 
-.pane-shell.active {
-  outline: 1px solid var(--accent);
-  outline-offset: -1px;
-}
-
 .pane-shell::after {
   content: "";
   position: absolute;
@@ -933,6 +928,7 @@ body.split-resize-active * {
   min-width: 0;
   min-height: 0;
   height: 100%;
+  margin-inline: min(var(--terminal-horizontal-padding, 0px), 25%);
   padding: 0;
   overflow: hidden;
   overflow: clip;
