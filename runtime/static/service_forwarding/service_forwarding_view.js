@@ -62,7 +62,7 @@ export function createServiceForwardingView({
     isEditorOpen() {
       return Boolean(elements.editor && !elements.editor.hidden);
     },
-    openEditor({ editing = false, upstream = {}, title = "", subdomain = "", forwardHost = false, skipAuth = false, physicalTarget = false } = {}) {
+    openEditor({ editing = false, upstream = {}, title = "", subdomain = "", forwardHost = true, skipAuth = false, physicalTarget = false } = {}) {
       if (elements.editor) {
         elements.editor.hidden = false;
       }
@@ -84,7 +84,7 @@ export function createServiceForwardingView({
       setValue(elements.subdomainInput, subdomain);
       setValue(elements.iconInput, "");
       if (elements.hostHeaderInput) {
-        elements.hostHeaderInput.checked = forwardHost;
+        elements.hostHeaderInput.checked = !forwardHost;
       }
       if (elements.skipAuthInput) {
         elements.skipAuthInput.checked = skipAuth === true;
@@ -102,7 +102,7 @@ export function createServiceForwardingView({
         title: elements.titleInput?.value,
         subdomain: elements.subdomainInput?.value,
         iconFile: elements.iconInput?.files?.[0] || null,
-        forwardHost: elements.hostHeaderInput?.checked === true,
+        forwardHost: elements.hostHeaderInput?.checked === false,
         skipAuth: elements.skipAuthInput?.checked === true,
       };
     },

@@ -196,7 +196,7 @@ export function createServiceForwardingController({
       upstream: parsePublishedEntryUpstream(normalized?.upstream || ""),
       title,
       subdomain: normalized?.subdomain || normalizeServiceForwardSubdomain(title),
-      forwardHost: normalized?.forward_host === true,
+      forwardHost: normalized?.forward_host ?? true,
       skipAuth: normalized?.skip_auth === true,
       physicalTarget: isClientServiceForwardingTarget(target.selector),
     });
