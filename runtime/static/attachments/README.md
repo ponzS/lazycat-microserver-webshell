@@ -6,6 +6,8 @@
 
 本模块不负责实例权限、账号鉴权、远端路径解析、符号链接安全或归档实现。浏览器只调用 Provider 的 `/api/attachments`、`/api/attachments/files` 和 `/api/attachments/download` 路由；目标可见性、路径授权和客户端票据仍由服务端校验。
 
+通过 LightOS 内置入口下载时，Android 可用的 HTTP 下载链接附带建议文件名。LightOS 将该链接交给同一个 Provider 下载接口处理。
+
 ## 公开入口
 
 外部只能从 `index.js` 导入。`createAttachmentsAPI()` 和 `validateAttachmentFiles()` 提供无界面的上传传输与文件校验能力，可由全局运行时注入独立预输入模块；草稿、上传事务和发送由该模块拥有。`createAttachmentsController()` 管理原文件管理入口。控制器公开 `start()`、`dispose()`、`openDialog()`、`closeDialog()`、`openBrowser()`、`closeBrowser()`、`closeAll()`、`importFromClipboard()`、`uploadPastedFiles()`、`selectFiles()`、`isFileInputTarget()`、`handleEscape()`、`handleTargetChange()`、`handleTabRemoved()`、`refreshUploadPanels()`、`isAnyOpen()` 和只读 `snapshot()`。

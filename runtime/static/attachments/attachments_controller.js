@@ -89,6 +89,7 @@ export function createAttachmentsController({
   const currentContext = () => normalizeAttachmentTarget(getContext?.());
   const navigatorObject = windowObject?.navigator;
   const userAgent = String(navigatorObject?.userAgent || "");
+  const isAndroid = /Android/i.test(userAgent);
   const isEmbeddedIOS = userAgent.includes("Lazycat_103") || (
     (/iPhone|iPad|iPod/i.test(userAgent) || (navigatorObject?.platform === "MacIntel" && navigatorObject.maxTouchPoints > 1))
     && /AppleWebKit/i.test(userAgent) && !/Safari\/|CriOS|FxiOS|EdgiOS/i.test(userAgent)
@@ -482,8 +483,8 @@ export function createAttachmentsController({
       showToast("当前终端已切换，请重新选择文件。");
       return false;
     }
-    const url = api.downloadURL({ targetName: context.targetName, paths: selected });
     const filename = attachmentDownloadFilename(selected, browserEntriesByPath);
+    const url = api.downloadURL({ targetName: context.targetName, paths: selected, filename: isAndroid ? filename : undefined });
     if (isEmbeddedIOS) {
       void prepareBrowserDownload(url, filename);
       return true;
