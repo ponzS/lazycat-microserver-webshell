@@ -1,5 +1,3 @@
-import { createFullscreenTuiTouchGesture } from "../common/index.js";
-
 const stripCommandTokenQuotes = (value) => {
   const token = String(value || "").trim();
   if (token.length < 2) {
@@ -43,11 +41,3 @@ export const isGrokTerminalIdentity = (session) => {
   }
   return String(session?.title || "").trim().toLowerCase() === "grok";
 };
-
-export const isGrokTerminalSession = isGrokTerminalIdentity;
-
-export const isGrokFullscreenTouchCandidate = (session, { mouseTracking = false } = {}) => (
-  isGrokTerminalIdentity(session) && mouseTracking === true
-);
-
-export { createFullscreenTuiTouchGesture };

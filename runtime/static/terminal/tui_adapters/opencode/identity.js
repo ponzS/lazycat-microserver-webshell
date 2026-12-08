@@ -1,5 +1,3 @@
-import { createFullscreenTuiTouchGesture } from "../common/index.js";
-
 const stripQuotes = (value) => {
   const token = String(value || "").trim();
   if (token.length < 2) {
@@ -40,9 +38,3 @@ export const isOpencodeTerminalIdentity = (session) => {
   }
   return ["opencode", "opencode code"].includes(String(session?.title || "").trim().toLowerCase());
 };
-
-export const isOpencodeFullscreenTouchCandidate = (session, { mouseTracking = false } = {}) => (
-  isOpencodeTerminalIdentity(session) && mouseTracking === true
-);
-
-export { createFullscreenTuiTouchGesture };

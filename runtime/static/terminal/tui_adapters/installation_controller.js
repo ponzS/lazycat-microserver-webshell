@@ -1,6 +1,8 @@
+import { installFullscreenTuiTouchAdapter } from "./common/index.js";
+
 /**
- * Composes tool-specific fullscreen TUI adapters for a terminal session.
- * Identity detection and gesture mechanics stay in the tool/common modules;
+ * Installs shared touch gestures and tool-specific desktop adapters.
+ * Desktop identity rules and shared gesture mechanics live in their own modules;
  * this controller supplies application actions and cancellation commands;
  * gesture state remains in each adapter.
  */
@@ -8,10 +10,8 @@ export function createTerminalTUIAdapterInstaller({
   ElementCtor = globalThis.Element,
   isTouchShortcutLayout = () => false,
   isMobileMenuOpen = () => false,
-  isClaudeTouchSession = () => false,
   isClaudeContextMenuEvent = () => false,
   isClaudeDesktopSelectionEvent = () => false,
-  isCodexTouchSession = () => false,
   isCodexContextMenuEvent = () => false,
   isCodexDesktopSelectionEvent = () => false,
   isGrokContextMenuEvent = () => false,
@@ -22,51 +22,23 @@ export function createTerminalTUIAdapterInstaller({
   getTerminalIME = () => null,
   getTerminalSelection = () => null,
   getTerminalResize = () => null,
-  getTerminalInteraction = () => null,
   setActivePane = () => {},
   getTabById = () => null,
   markContextMenuCandidate = () => {},
   registerCleanup = () => {},
-  installClaudeFullscreenTouchAdapter = () => {},
-  installCodexFullscreenTouchAdapter = () => {},
   installCodexFullscreenContextMenuAdapter = () => {},
   installCodexFullscreenDesktopSelectionAdapter = () => {},
-  installFullscreenTuiTouchAdapter = () => {},
-  installOpencodeFullscreenTouchAdapter = () => {},
   installOpencodeFullscreenContextMenuAdapter = () => {},
   installOpencodeFullscreenDesktopSelectionAdapter = () => {},
-  installHerdrFullscreenTouchAdapter = () => {},
-  installPiFullscreenTouchAdapter = () => {},
-  installAgyFullscreenTouchAdapter = () => {},
   installClaudeFullscreenContextMenuAdapter = () => {},
   installClaudeFullscreenDesktopSelectionAdapter = () => {},
-  installGrokFullscreenTouchAdapter = () => {},
   installGrokFullscreenContextMenuAdapter = () => {},
   installGrokFullscreenDesktopSelectionAdapter = () => {},
-  isOpencodeFullscreenTouchCandidate = () => false,
-  isHerdrFullscreenTouchCandidate = () => false,
-  isPiFullscreenTouchCandidate = () => false,
-  isAgyFullscreenTouchCandidate = () => false,
-  isGrokFullscreenTouchCandidate = () => false,
   moveThresholdPx = 8,
   longPressDelayMs = 450,
   desktopSelectionMoveThresholdPx = 4,
 } = {}) {
   const touchCancellations = new WeakMap();
-  const registerTouchCancellation = (session, cancel) => {
-    if (typeof cancel !== "function") return;
-    let callbacks = touchCancellations.get(session);
-    if (!callbacks) {
-      callbacks = new Set();
-      touchCancellations.set(session, callbacks);
-    }
-    callbacks.add(cancel);
-    registerCleanup(session, () => {
-      callbacks.delete(cancel);
-      if (!callbacks.size) touchCancellations.delete(session);
-    });
-  };
-
   const isElement = (value) => (
     typeof ElementCtor === "function"
       ? value instanceof ElementCtor
@@ -80,15 +52,13 @@ export function createTerminalTUIAdapterInstaller({
     }
   };
 
-  const touchOptions = (session, host, candidate = null) => ({
+  const touchOptions = (session, host) => ({
     shell: session?.shellEl,
     shouldStart: (event) => {
       if (
         !isTouchShortcutLayout()
         || Number(event?.touches?.length || 0) !== 1
-        || (typeof candidate === "function" && !candidate(session, {
-          mouseTracking: getTerminalMouse()?.hasTracking(session) === true,
-        }))
+        || getTerminalMouse()?.hasTracking(session) !== true
         || isMobileMenuOpen()
       ) {
         return false;
@@ -127,72 +97,17 @@ export function createTerminalTUIAdapterInstaller({
     longPressDelayMs,
   });
 
-  const installFullscreenTouch = (session, candidate, installer) => {
+  const installTouch = (session) => {
     const shell = session?.shellEl;
     const host = session?.terminalHost;
-    if (!shell || !host || !session?.term) {
+    if (!shell || !host || !session?.term || touchCancellations.has(session)) {
       return false;
     }
-    registerTouchCancellation(session, installer(touchOptions(session, host, candidate)));
+    const cancel = installFullscreenTuiTouchAdapter(touchOptions(session, host));
+    touchCancellations.set(session, cancel);
+    registerCleanup(session, () => touchCancellations.delete(session));
     return true;
   };
-
-  const installClaudeTouch = (session) => {
-    const shell = session?.shellEl;
-    const host = session?.terminalHost;
-    if (!shell || !host || !session?.term) {
-      return false;
-    }
-    const cancel = installClaudeFullscreenTouchAdapter({
-      ...touchOptions(session, host),
-      shouldStart: (event) => touchOptions(session, host).shouldStart(event) && isClaudeTouchSession(session),
-    });
-    registerTouchCancellation(session, cancel);
-    return true;
-  };
-
-  const installOpencodeTouch = (session) => installFullscreenTouch(
-    session,
-    isOpencodeFullscreenTouchCandidate,
-    installOpencodeFullscreenTouchAdapter,
-  );
-
-  const installCodexTouch = (session) => {
-    const shell = session?.shellEl;
-    const host = session?.terminalHost;
-    if (!shell || !host || !session?.term) return false;
-    const options = touchOptions(session, host);
-    const cancel = installCodexFullscreenTouchAdapter({
-      ...options,
-      shouldStart: (event) => options.shouldStart(event) && isCodexTouchSession(session),
-    });
-    registerTouchCancellation(session, cancel);
-    return true;
-  };
-
-  const installHerdrTouch = (session) => installFullscreenTouch(
-    session,
-    isHerdrFullscreenTouchCandidate,
-    installHerdrFullscreenTouchAdapter,
-  );
-
-  const installPiTouch = (session) => installFullscreenTouch(
-    session,
-    isPiFullscreenTouchCandidate,
-    installPiFullscreenTouchAdapter,
-  );
-
-  const installAgyTouch = (session) => installFullscreenTouch(
-    session,
-    isAgyFullscreenTouchCandidate,
-    installAgyFullscreenTouchAdapter,
-  );
-
-  const installGrokTouch = (session) => installFullscreenTouch(
-    session,
-    isGrokFullscreenTouchCandidate,
-    installGrokFullscreenTouchAdapter,
-  );
 
   const installClaudeContextMenu = (session) => {
     const shell = session?.shellEl;
@@ -358,22 +273,16 @@ export function createTerminalTUIAdapterInstaller({
 
   return Object.freeze({
     cancelTouchInteraction(session) {
-      touchCancellations.get(session)?.forEach(cancel => cancel());
+      touchCancellations.get(session)?.();
     },
     installClaudeContextMenu,
     installClaudeDesktopSelection,
-    installClaudeTouch,
     installCodexContextMenu,
     installCodexDesktopSelection,
-    installCodexTouch,
     installGrokContextMenu,
     installGrokDesktopSelection,
-    installGrokTouch,
-    installHerdrTouch,
-    installOpencodeTouch,
     installOpencodeContextMenu,
     installOpencodeDesktopSelection,
-    installPiTouch,
-    installAgyTouch,
+    installTouch,
   });
 }

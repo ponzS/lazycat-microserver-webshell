@@ -20,7 +20,7 @@ Android 默认依赖同步 focus；VirtualKeyboard.show 仅在已有 manual poli
 
 诊断模块 `keyboard_diagnostics.js` 在触摸设备记录 `[键盘诊断 kbd-v4-stable-input-…]`：初始化、document 与 pane 触摸及兼容鼠标事件、双击判定、focus/blur 和延迟视口快照。通过注入的日志入口使用 `retainWhenDisabled`，即使错误日志窗口未打开也保留记录，可在日志窗口复制。同步路径只收集状态，布局测量在后续 timer 中执行，事件每 400ms 批量写入（每批最多 100 条，溢出计数），遵守错误日志的 200 条批次保留上限。页面销毁清理监听器及定时器。不会采集输入值、终端输出或选区文本；DOM focus 不代表原生键盘已经显示。
 
-焦点交接仅在 document 未聚焦、未识别为双击、无滚动且事件尚未取消时，尝试保留单次轻触的默认行为；Ghostty 包装器只结束滚动状态，不取消该 touchend。shell 捕获对应的兼容 mousedown/mouseup/click，只 stopImmediatePropagation，不 preventDefault，避免 Ghostty 单击聚焦或重复鼠标输入，同时允许浏览器默认聚焦。匹配限于同终端、16px 内、1000ms 内的可信左键事件，排除明确的物理鼠标来源，并在物理鼠标 pointerdown 或匹配 click 后清理；该窗口仅用于兼容鼠标事件匹配，不是键盘许可。诊断事件包括 tap.page-default-offered/host/mouse 和 tap.preserve-default-queried。Grok 延迟点击和 fullscreen TUI 必须尊重 `shouldPreserveTouchDefault(event)`，不得取消 IME 已放行的第一下页面焦点交接。
+焦点交接仅在 document 未聚焦、未识别为双击、无滚动且事件尚未取消时，尝试保留单次轻触的默认行为；Ghostty 包装器只结束滚动状态，不取消该 touchend。shell 捕获对应的兼容 mousedown/mouseup/click，只 stopImmediatePropagation，不 preventDefault，避免 Ghostty 单击聚焦或重复鼠标输入，同时允许浏览器默认聚焦。匹配限于同终端、16px 内、1000ms 内的可信左键事件，排除明确的物理鼠标来源，并在物理鼠标 pointerdown 或匹配 click 后清理；该窗口仅用于兼容鼠标事件匹配，不是键盘许可。诊断事件包括 tap.page-default-offered/host/mouse 和 tap.preserve-default-queried。通用 TUI 触控必须尊重 `shouldPreserveTouchDefault(event)`，不得取消 IME 已放行的第一下页面焦点交接。
 
 候选确认后的短暂去重只过滤重复的候选文本，不过滤独立空格事件。Android 豆包输入法用回车确认英文候选后，后续空格继续发送给终端；用空格确认时保留候选提交中已有的空格。
 
