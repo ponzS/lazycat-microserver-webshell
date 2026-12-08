@@ -72,6 +72,7 @@ export function createAttachmentsController({
   let browserSelectedPaths = new Set();
   let browserSort = { ...attachmentBrowserDefaultSort };
   let browserBusy = false;
+  let browserDownload = null;
   let browserFeedback = { message: "", tone: "info" };
   let browserRequestGeneration = 0;
   let browserMemoryScope = "";
@@ -86,6 +87,12 @@ export function createAttachmentsController({
   let focusTimer = 0;
 
   const currentContext = () => normalizeAttachmentTarget(getContext?.());
+  const navigatorObject = windowObject?.navigator;
+  const userAgent = String(navigatorObject?.userAgent || "");
+  const isEmbeddedIOS = userAgent.includes("Lazycat_103") || (
+    (/iPhone|iPad|iPod/i.test(userAgent) || (navigatorObject?.platform === "MacIntel" && navigatorObject.maxTouchPoints > 1))
+    && /AppleWebKit/i.test(userAgent) && !/Safari\/|CriOS|FxiOS|EdgiOS/i.test(userAgent)
+  );
   const uploadIsCurrent = (upload) => !disposed && uploads.get(upload?.id) === upload;
 
   const readBrowserMemory = (scope) => {
@@ -208,6 +215,7 @@ export function createAttachmentsController({
     }
     view.renderBrowser?.({
       busy: browserBusy,
+      downloadState: browserDownload?.state,
       currentPath: browserCurrentPath || "/",
       entries: sortAttachmentEntries(browserEntries, browserSort),
       selectedPaths: browserSelectedPaths,
@@ -226,8 +234,14 @@ export function createAttachmentsController({
     }
   };
 
+  const cancelBrowserDownload = () => {
+    browserDownload?.controller.abort();
+    browserDownload = null;
+  };
+
   const closeBrowser = ({ focus = true } = {}) => {
     clearFocusTimer();
+    cancelBrowserDownload();
     // Persist the last usable state before clearing the transient browser
     // session. This also covers closing the dialog immediately after a sort
     // change, before another directory request completes.
@@ -288,6 +302,7 @@ export function createAttachmentsController({
     const restoring = options?.restoring === true;
     const restoreSort = options?.sort ? { ...options.sort } : null;
     const generation = ++browserRequestGeneration;
+    cancelBrowserDownload();
     browserBusy = true;
     setBrowserFeedback("");
     // A path load always starts from the top. Callers may explicitly opt out
@@ -408,7 +423,52 @@ export function createAttachmentsController({
     return true;
   };
 
+  const prepareBrowserDownload = async (url, filename) => {
+    if (typeof FileCtor !== "function" || typeof navigatorObject?.share !== "function" || typeof navigatorObject.canShare !== "function") {
+      setBrowserFeedback("当前 iOS 客户端不支持保存文件，请在 Safari 中打开 LightOS 下载。", "error");
+      return;
+    }
+    cancelBrowserDownload();
+    const download = { controller: new AbortController(), state: "preparing", file: null };
+    browserDownload = download;
+    setBrowserFeedback("正在准备下载…");
+    renderBrowser();
+    try {
+      const blob = await api.downloadBlob(url, download.controller.signal);
+      if (browserDownload !== download) return;
+      const file = new FileCtor([blob], filename, { type: blob.type || "application/octet-stream" });
+      if (!navigatorObject.canShare({ files: [file] })) {
+        throw new Error("当前 iOS 客户端无法保存此文件，请在 Safari 中下载。");
+      }
+      download.file = file;
+      download.state = "ready";
+      setBrowserFeedback("文件已就绪。点「保存文件」，然后选择「存储到文件」。");
+    } catch (error) {
+      if (browserDownload !== download) return;
+      cancelBrowserDownload();
+      setBrowserFeedback(error?.message || "下载失败，请重试。", "error");
+    }
+    renderBrowser();
+  };
+
+  const saveBrowserDownload = async (download) => {
+    download.state = "sharing";
+    try {
+      // The second tap supplies the activation required by Web Share, even after a slow download.
+      const sharing = navigatorObject.share({ files: [download.file] });
+      renderBrowser();
+      await sharing;
+      if (browserDownload === download) closeBrowser({ focus: true });
+    } catch (error) {
+      if (browserDownload !== download) return;
+      download.state = "ready";
+      if (error?.name !== "AbortError") setBrowserFeedback("无法打开保存面板，请重试。", "error");
+      renderBrowser();
+    }
+  };
+
   const triggerDownload = (paths) => {
+    if (browserBusy || browserDownload?.state === "preparing" || browserDownload?.state === "sharing") return false;
     const selected = Array.from(paths || []).map((path) => String(path || "").trim()).filter(Boolean);
     if (selected.length === 0) {
       return false;
@@ -423,16 +483,22 @@ export function createAttachmentsController({
       return false;
     }
     const url = api.downloadURL({ targetName: context.targetName, paths: selected });
-    view.triggerDownload?.(url, attachmentDownloadFilename(selected, browserEntriesByPath));
+    const filename = attachmentDownloadFilename(selected, browserEntriesByPath);
+    if (isEmbeddedIOS) {
+      void prepareBrowserDownload(url, filename);
+      return true;
+    }
+    view.triggerDownload?.(url, filename);
+    closeBrowser({ focus: true });
     return true;
   };
 
   const downloadSelected = () => {
-    if (!triggerDownload(browserSelectedPaths)) {
-      return false;
+    if (browserDownload?.state === "ready") {
+      void saveBrowserDownload(browserDownload);
+      return true;
     }
-    closeBrowser({ focus: true });
-    return true;
+    return triggerDownload(browserSelectedPaths);
   };
 
   const resetBrowserEdgeSwipe = () => {
@@ -896,9 +962,7 @@ export function createAttachmentsController({
           loadBrowserPath(item.path);
           return;
         }
-        if (triggerDownload([item.path])) {
-          closeBrowser({ focus: true });
-        }
+        triggerDownload([item.path]);
       },
       onCloseBrowser: () => closeBrowser({ focus: true }),
       onCloseDialog: () => closeDialog({ focus: true }),
@@ -918,6 +982,10 @@ export function createAttachmentsController({
         const selection = view.resolveSelection?.(event);
         if (!selection?.path) {
           return;
+        }
+        if (browserDownload) {
+          cancelBrowserDownload();
+          setBrowserFeedback("");
         }
         if (selection.checked) {
           browserSelectedPaths.add(selection.path);
@@ -958,6 +1026,7 @@ export function createAttachmentsController({
       clipboardReadGeneration += 1;
       clearFocusTimer();
       cancelFileSelection();
+      cancelBrowserDownload();
       lifecycle.dispose?.();
       for (const id of [...uploads.keys()]) {
         removeUpload(id);

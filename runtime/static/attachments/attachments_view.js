@@ -264,7 +264,7 @@ export function createAttachmentsView({
       panel?.remove?.();
       uploadPanels.delete(id);
     },
-    renderBrowser({ busy = false, currentPath = "/", entries = [], selectedPaths = new Set(), sort = {}, scrollToTop = false } = {}) {
+    renderBrowser({ busy = false, downloadState, currentPath = "/", entries = [], selectedPaths = new Set(), sort = {}, scrollToTop = false } = {}) {
       if (elements.browserPath) {
         elements.browserPath.textContent = attachmentBrowserDisplayName(currentPath);
         elements.browserPath.title = normalizeAttachmentBrowserPath(currentPath);
@@ -282,8 +282,10 @@ export function createAttachmentsView({
       }
       const count = selectedPaths.size;
       if (elements.browserDownload) {
-        elements.browserDownload.disabled = busy || count === 0;
-        elements.browserDownload.textContent = count > 0 ? `下载选中 (${count})` : "下载选中";
+        elements.browserDownload.disabled = busy || (downloadState ? downloadState !== "ready" : count === 0);
+        if (downloadState === "preparing") elements.browserDownload.textContent = "正在准备…";
+        else if (downloadState) elements.browserDownload.textContent = "保存文件";
+        else elements.browserDownload.textContent = count > 0 ? `下载选中 (${count})` : "下载选中";
       }
       elements.browserCancel?.toggleAttribute?.("disabled", busy);
     },
