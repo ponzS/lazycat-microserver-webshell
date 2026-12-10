@@ -1,4 +1,5 @@
 @import "./app/desktop_workspace/workspace.css";
+@import "./ui/overlay_scrollbar.css";
 
 :root {
   /* WebShell paints its own themes, including when a WebView resumes. */
@@ -36,11 +37,6 @@
   --theme-picker-card-width: 280px;
   --theme-picker-card-gap: 10px;
   --theme-picker-list-padding: 20px;
-  --theme-picker-scrollbar-offset: 3px;
-  --theme-picker-scrollbar-hit-area: 10px;
-  --theme-picker-scrollbar: rgba(255, 255, 255, 0.3);
-  --theme-picker-scrollbar-hover: rgba(255, 255, 255, 0.45);
-  --theme-picker-scrollbar-active: rgba(255, 255, 255, 0.65);
   --input-focus-border: rgba(96, 165, 250, 0.52);
   --lzc-safe-area-inset-bottom: var(--lzc-safe-area-bottom, env(safe-area-inset-bottom, 0px));
   --lzc-safe-area-inset-top: var(--lzc-safe-area-top, env(safe-area-inset-top, 0px));
@@ -1888,22 +1884,25 @@ body.split-resize-active * {
   min-height: 0;
 }
 
-.theme-picker-list {
-  display: flex;
+.theme-picker-viewport {
   flex: 1 1 auto;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
+  min-width: 0;
   min-height: 0;
   overflow-y: auto;
   padding: var(--theme-picker-list-padding);
   overscroll-behavior: contain;
-  -ms-overflow-style: none;
-  scrollbar-width: none;
 }
 
-.theme-picker-list::-webkit-scrollbar {
-  display: none;
+.theme-picker-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--theme-picker-card-gap);
+}
+
+.theme-picker-scroll-frame > .overlay-scrollbar {
+  inset-inline-end: max(4px, var(--lzc-safe-area-inset-right));
+  inset-block-end: max(3px, var(--lzc-safe-area-inset-bottom));
 }
 
 .settings-modal {
@@ -2766,6 +2765,22 @@ body.split-resize-active * {
   opacity: 0.52;
 }
 
+.settings-theme-scroll-frame {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+.settings-theme-viewport {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 18px;
+  box-sizing: border-box;
+}
+
 .settings-theme-section {
   min-height: 0;
   flex: 0 0 auto;
@@ -2779,46 +2794,6 @@ body.split-resize-active * {
   min-height: 0;
   overflow: visible;
   padding: 2px 2px 8px;
-  scrollbar-color: rgba(148, 163, 184, 0.5) transparent;
-  scrollbar-width: thin;
-}
-
-.settings-theme-list::-webkit-scrollbar {
-  width: 8px;
-}
-
-.settings-theme-list::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.settings-theme-list::-webkit-scrollbar-thumb {
-  border: 2px solid transparent;
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.52);
-  background-clip: padding-box;
-}
-
-[data-settings-panel="theme"],
-.settings-theme-list {
-  scrollbar-width: none;
-}
-
-[data-settings-panel="theme"].is-scrolling,
-.settings-theme-list.is-scrolling {
-  scrollbar-color: rgba(148, 163, 184, 0.5) transparent;
-  scrollbar-width: thin;
-}
-
-[data-settings-panel="theme"]::-webkit-scrollbar,
-.settings-theme-list::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-}
-
-[data-settings-panel="theme"].is-scrolling::-webkit-scrollbar,
-.settings-theme-list.is-scrolling::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
 }
 
 [data-settings-panel="mobile-shortcuts"],
@@ -3704,60 +3679,6 @@ body.is-mobile-shortcut-dragging {
   display: block;
   width: var(--theme-picker-card-width);
   height: 60px;
-}
-
-.theme-picker-scrollbar-sensor {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: var(--theme-picker-scrollbar-hit-area);
-  pointer-events: auto;
-}
-
-.theme-picker-scrollbar-track {
-  position: absolute;
-  right: var(--theme-picker-scrollbar-offset);
-  top: 3px;
-  bottom: 3px;
-  width: 3px;
-  opacity: 0;
-  transition: opacity 0.3s ease, width 0.2s ease;
-  pointer-events: none;
-}
-
-.theme-picker-scrollbar-track.is-visible.has-scroll {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.theme-picker-scrollbar-track.is-hovering {
-  width: 4px;
-}
-
-.theme-picker-scrollbar-thumb {
-  position: absolute;
-  right: 0;
-  width: 3px;
-  border-radius: 1.5px;
-  cursor: pointer;
-  transition: background-color 0.2s ease, width 0.2s ease, opacity 0.2s ease;
-  background-color: var(--theme-picker-scrollbar);
-}
-
-.theme-picker-scrollbar-track.is-hovering .theme-picker-scrollbar-thumb {
-  width: 4px;
-  border-radius: 2px;
-  background-color: var(--theme-picker-scrollbar-hover);
-}
-
-.theme-picker-scrollbar-thumb:hover {
-  background-color: var(--theme-picker-scrollbar-hover);
-}
-
-.theme-picker-scrollbar-thumb:active,
-.theme-picker-scrollbar-thumb.is-dragging {
-  background-color: var(--theme-picker-scrollbar-active);
 }
 
 .tab.has-notification {
@@ -5573,7 +5494,7 @@ body.is-tab-overview-dragging {
     width: 100vw;
   }
 
-  :where(body:not(.responsive-desktop-layout)) .theme-picker-list {
+  :where(body:not(.responsive-desktop-layout)) .theme-picker-viewport {
     padding: var(--theme-picker-list-padding) max(var(--theme-picker-list-padding), var(--lzc-safe-area-inset-right)) calc(var(--theme-picker-list-padding) + var(--lzc-safe-area-inset-bottom)) max(var(--theme-picker-list-padding), var(--lzc-safe-area-inset-left));
   }
 

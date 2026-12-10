@@ -1,24 +1,27 @@
-export function createDesktopSidebarScrollbar({ documentObject, windowObject, list, content }) {
+export function createOverlayScrollbar({ documentObject, windowObject, viewport, content }) {
   const track = documentObject.createElement("div");
-  track.className = "desktop-workspace-scrollbar";
+  track.className = "overlay-scrollbar";
   track.setAttribute("aria-hidden", "true");
   const thumb = documentObject.createElement("div");
-  thumb.className = "desktop-workspace-scrollbar-thumb";
+  thumb.className = "overlay-scrollbar-thumb";
   track.append(thumb);
 
   let hideTimer;
   let hovered = false;
   let drag = null;
+  let lastScrollTop = viewport.scrollTop;
 
   const metrics = () => {
-    const height = list.clientHeight;
-    const scrollRange = list.scrollHeight - height;
+    const height = viewport.clientHeight;
+    const scrollHeight = viewport.scrollHeight;
+    const scrollRange = scrollHeight - height;
     const trackHeight = track.clientHeight;
-    const thumbHeight = Math.min(trackHeight, Math.max(22, trackHeight * height / (list.scrollHeight || 1)));
+    const thumbHeight = Math.min(trackHeight, Math.max(22, trackHeight * height / (scrollHeight || 1)));
     return { scrollRange, thumbHeight, travel: trackHeight - thumbHeight };
   };
   const reset = () => {
     windowObject.clearTimeout(hideTimer);
+    lastScrollTop = viewport.scrollTop;
     const pointerId = drag?.pointerId;
     drag = null;
     hovered = false;
@@ -31,7 +34,7 @@ export function createDesktopSidebarScrollbar({ documentObject, windowObject, li
       reset();
       return false;
     }
-    const progress = Math.min(1, Math.max(0, list.scrollTop / scrollRange));
+    const progress = Math.min(1, Math.max(0, viewport.scrollTop / scrollRange));
     thumb.style.height = `${thumbHeight}px`;
     thumb.style.transform = `translateY(${progress * travel}px)`;
     return true;
@@ -50,11 +53,14 @@ export function createDesktopSidebarScrollbar({ documentObject, windowObject, li
   };
 
   const onScroll = () => {
+    const scrollTop = viewport.scrollTop;
+    if (scrollTop === lastScrollTop) return;
+    lastScrollTop = scrollTop;
     if (!updateThumb()) return;
     track.classList.add("is-visible");
     scheduleHide();
   };
-  list.addEventListener("scroll", onScroll, { passive: true });
+  viewport.addEventListener("scroll", onScroll, { passive: true });
   thumb.addEventListener("pointerenter", () => {
     hovered = true;
     track.classList.add("is-engaged");
@@ -81,28 +87,29 @@ export function createDesktopSidebarScrollbar({ documentObject, windowObject, li
     const { scrollRange, travel } = metrics();
     if (scrollRange <= 0 || travel <= 0) return;
     const thumbTop = event.clientY - track.getBoundingClientRect().top - drag.offset;
-    list.scrollTop = Math.min(1, Math.max(0, thumbTop / travel)) * scrollRange;
+    viewport.scrollTop = Math.min(1, Math.max(0, thumbTop / travel)) * scrollRange;
   });
   thumb.addEventListener("lostpointercapture", endDrag);
   thumb.addEventListener("wheel", (event) => {
     if (event.ctrlKey || !event.deltaY) return;
     event.preventDefault();
-    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? list.clientHeight : 1;
-    list.scrollTop += event.deltaY * unit;
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1;
+    viewport.scrollTop += event.deltaY * unit;
   }, { passive: false });
 
   const sizeObserver = new windowObject.ResizeObserver(() => {
     if (track.classList.contains("is-visible")) updateThumb();
   });
-  sizeObserver.observe(list);
+  sizeObserver.observe(viewport);
   sizeObserver.observe(content);
   return {
     track,
     reset,
     dispose() {
-      list.removeEventListener("scroll", onScroll);
+      viewport.removeEventListener("scroll", onScroll);
       sizeObserver.disconnect();
       reset();
+      track.remove();
     },
   };
 }

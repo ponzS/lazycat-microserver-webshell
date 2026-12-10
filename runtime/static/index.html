@@ -233,11 +233,8 @@
           <h2>{{ $t('切换主题') }}</h2>
         </div>
         <div class="theme-picker-scroll-frame">
-          <div class="theme-picker-list" id="themePickerList" role="listbox" aria-label="{{ $t('终端主题') }}"></div>
-          <div class="theme-picker-scrollbar-sensor" id="themePickerScrollbarSensor" aria-hidden="true">
-            <div class="theme-picker-scrollbar-track" id="themePickerScrollbarTrack">
-              <div class="theme-picker-scrollbar-thumb" id="themePickerScrollbarThumb"></div>
-            </div>
+          <div class="theme-picker-viewport overlay-scroll-viewport" id="themePickerViewport">
+            <div class="theme-picker-list" id="themePickerList" role="listbox" aria-label="{{ $t('终端主题') }}"></div>
           </div>
         </div>
       </div>
@@ -591,13 +588,15 @@
                 </div>
               </section>
             </div>
-            <div class="settings-tab-panel" id="settingsPanelTheme" role="tabpanel" aria-labelledby="settingsTabTheme" data-settings-panel="theme" hidden>
-              <section class="settings-section settings-theme-section" aria-labelledby="settingsThemeTitle">
-                <div class="settings-section-head">
-                  <h3 id="settingsThemeTitle">{{ $t('终端主题') }}</h3>
-                </div>
-                <div class="settings-theme-list" id="settingsThemeList" role="listbox" aria-label="{{ $t('终端主题') }}"></div>
-              </section>
+            <div class="settings-tab-panel settings-theme-scroll-frame" id="settingsPanelTheme" role="tabpanel" aria-labelledby="settingsTabTheme" data-settings-panel="theme" hidden>
+              <div class="settings-theme-viewport overlay-scroll-viewport" id="settingsThemeViewport">
+                <section class="settings-section settings-theme-section" id="settingsThemeSection" aria-labelledby="settingsThemeTitle">
+                  <div class="settings-section-head">
+                    <h3 id="settingsThemeTitle">{{ $t('终端主题') }}</h3>
+                  </div>
+                  <div class="settings-theme-list" id="settingsThemeList" role="listbox" aria-label="{{ $t('终端主题') }}"></div>
+                </section>
+              </div>
             </div>
             <div class="settings-tab-panel" id="settingsPanelMobileShortcuts" role="tabpanel" aria-labelledby="settingsTabMobileShortcuts" data-settings-panel="mobile-shortcuts" hidden>
               <section class="settings-section settings-mobile-shortcuts-section" aria-labelledby="settingsMobileShortcutsTitle">

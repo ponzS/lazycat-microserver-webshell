@@ -1,7 +1,7 @@
 import { desktopSessionActivity } from "./session_presentation.js";
 import { createDesktopSessionLabels } from "./session_label.js";
 import { createDesktopSidebarRevealController } from "./sidebar_reveal_controller.js";
-import { createDesktopSidebarScrollbar } from "./sidebar_scrollbar.js";
+import { createOverlayScrollbar } from "../../ui/overlay_scrollbar.js";
 
 export const desktopIcon = (documentObject, name) => {
   const paths = {
@@ -63,11 +63,11 @@ export function createDesktopWorkspaceView({ documentObject = document, windowOb
   const listRegion = documentObject.createElement("div");
   listRegion.className = "desktop-workspace-list-region";
   const list = documentObject.createElement("nav");
-  list.className = "desktop-workspace-list";
+  list.className = "desktop-workspace-list overlay-scroll-viewport";
   list.setAttribute("aria-label", "实例和终端会话");
   const listContent = documentObject.createElement("div");
   list.append(listContent);
-  const scrollbar = createDesktopSidebarScrollbar({ documentObject, windowObject, list, content: listContent });
+  const scrollbar = createOverlayScrollbar({ documentObject, windowObject, viewport: list, content: listContent });
   listRegion.append(list, scrollbar.track);
   const footer = documentObject.createElement("div");
   footer.className = "desktop-workspace-footer";
