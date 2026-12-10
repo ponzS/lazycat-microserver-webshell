@@ -1262,6 +1262,7 @@ export function startGlobalRuntime() {
       }
     },
     markContextMenuCandidate: (touch) => markTerminalTouchContextMenuCandidate(touch),
+    onTouchSelectionFeedback: () => mobileShortcutsController?.playIOSGestureFeedback(),
     hasMouseTracking: (session) => terminalMouse?.hasTracking(session) === true,
     isRenderAllowed: (session) => terminalPresentation.isRenderAllowed(session),
     copyCurrentSelection: (session) => terminalClipboard?.copyCurrentSelection(session),
@@ -1575,6 +1576,7 @@ export function startGlobalRuntime() {
     activateTab: (tabId) => setActiveTab(tabId, { resizeForSelection: true }),
     closeTab: (tabId) => closeTab(tabId),
     canReorderTabs: () => !desktopWorkspace?.isActive() && workspaceTabReorder?.isSupported() === true,
+    onTouchReorderStart: () => mobileShortcutsController?.playIOSGestureFeedback(),
     reorderTab: (tabId, beforeTabId) => postWorkspaceAction("reorder_tab", {
       tab_id: tabId,
       before_tab_id: beforeTabId,
@@ -2412,6 +2414,7 @@ export function startGlobalRuntime() {
     isTouchReorderLayout: () => (
       isForcePCModeActive() || (isTouchShortcutLayout() && !isMobileLayout())
     ),
+    onTouchReorderStart: () => mobileShortcutsController?.playIOSGestureFeedback(),
     isRenaming: (tabId) => workspaceTabLabels?.isRenaming(tabId) === true,
     postWorkspaceAction: (action, payload, options) => postWorkspaceAction(action, payload, options),
     refreshWorkspace: (options) => refreshWorkspace(options),

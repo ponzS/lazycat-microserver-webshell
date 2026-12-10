@@ -166,6 +166,17 @@ export function createMobileShortcutsController({
     return encoded;
   };
 
+  const triggerIOSFeedback = () => {
+    const ios = windowObject?.webkit?.messageHandlers?.VibrateDevice;
+    if (typeof ios?.postMessage !== "function") return false;
+    try {
+      void Promise.resolve(ios.postMessage({ duration: 0 })).catch(() => {});
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const triggerFeedback = () => {
     if (typeof vibrate === "function") {
       try {
@@ -180,11 +191,7 @@ export function createMobileShortcutsController({
         android.Vibrate(0);
         return true;
       }
-      const ios = windowObject?.webkit?.messageHandlers?.VibrateDevice;
-      if (typeof ios?.postMessage === "function") {
-        void Promise.resolve(ios.postMessage({ duration: 0 })).catch(() => {});
-        return true;
-      }
+      if (triggerIOSFeedback()) return true;
       return windowObject?.navigator?.vibrate?.(10) === true;
     } catch (error) {
       return false;
@@ -539,6 +546,7 @@ export function createMobileShortcutsController({
     hasStickyModifiers,
     isFeedbackEnabled: () => feedbackEnabled,
     normalizeShortcutText,
+    playIOSGestureFeedback: () => !disposed && feedbackEnabled && triggerIOSFeedback(),
     render,
     setFeedbackEnabled,
     shouldApplyStickyCompositionInput,

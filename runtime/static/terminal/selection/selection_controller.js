@@ -34,6 +34,7 @@ export function createTerminalSelectionController({
   isKeyboardClaimed = () => false,
   activateSession = () => {},
   markContextMenuCandidate = () => {},
+  onTouchSelectionFeedback = () => {},
   hasMouseTracking = () => false,
   isRenderAllowed = () => true,
   copyCurrentSelection = () => {},
@@ -55,6 +56,7 @@ export function createTerminalSelectionController({
   const cleanupRegisteredSessions = new WeakSet();
   const installedSessions = new WeakSet();
   const touchCancellations = new WeakMap();
+  const touchSelections = new WeakSet();
   const observedSessions = new WeakSet();
   let started = false;
   let disposed = false;
@@ -154,7 +156,10 @@ export function createTerminalSelectionController({
   const selectStringAtCell = (session, cell) => {
     if (disposed || !cell) return null;
     const range = terminalTouchStringRange(session?.term, cell) || normalizeTerminalSelectionCells(cell, cell);
-    return applySelection(session, range.start, range.end, { allowSingleCell: true }) ? range : null;
+    if (!applySelection(session, range.start, range.end, { allowSingleCell: true })) return null;
+    touchSelections.add(session);
+    if (terminalSelectionText(session.term.selectionManager).trim()) onTouchSelectionFeedback();
+    return range;
   };
 
   const installSelectionManagerCopyPatch = (session) => {
@@ -197,8 +202,14 @@ export function createTerminalSelectionController({
       return this.webshellOriginalHasSelection?.apply(this, args) || false;
     };
     const patchedClearSelection = function (...args) {
+      const hadSelection = this.hasSelection();
       const result = this.webshellOriginalClearSelection?.apply(this, args);
       this.webshellForceSelection = false;
+      if (hadSelection && !this.hasSelection()) {
+        touchSelections.delete(session);
+        fullBufferSelections.delete(session);
+        update();
+      }
       return result;
     };
     manager.hasSelection = patchedHasSelection;
@@ -206,6 +217,20 @@ export function createTerminalSelectionController({
 
     const canvas = session?.term?.canvas || session?.term?.renderer?.getCanvas?.();
     if (canvas) {
+      // WebKit can follow a touch with mouse events. A real mouse press may
+      // replace the selection, while the touch gesture owns its own range.
+      lifecycle.listenSession(session, canvas, "pointerdown", (event) => {
+        if (event.isTrusted && event.pointerType === "mouse") touchSelections.delete(session);
+      }, { capture: true });
+      const suppressTouchMouseEvent = (event) => {
+        if (event.button === 0 && touchSelections.has(session) && isTouchSelectionLayout()
+          && event.sourceCapabilities?.firesTouchEvents !== false) {
+          stopSelectionEvent(event);
+        }
+      };
+      lifecycle.listenSession(session, canvas, "mousedown", suppressTouchMouseEvent, { capture: true });
+      lifecycle.listenSession(session, canvas, "click", suppressTouchMouseEvent, { capture: true });
+
       const isStringCell = (cell) => {
         if (!cell || cell.codepoint === 0) {
           return false;
@@ -681,6 +706,7 @@ export function createTerminalSelectionController({
     lifecycle.disposeSession(session);
     selectionView.removeSession(session);
     fullBufferSelections.delete(session);
+    touchSelections.delete(session);
     installedSessions.delete(session);
     observedSessions.delete(session);
     update();
