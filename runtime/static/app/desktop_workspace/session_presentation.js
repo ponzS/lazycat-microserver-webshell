@@ -1,5 +1,13 @@
 import { desktopAgentIdentity } from "./agent_icons.js";
 import { desktopToolIcon, isNodeExecutable } from "./tool_icons.js";
+import grokIcon from "./agent_icons/grok.svg?url";
+
+// Give sparse marks more room while keeping Codex as the reference size.
+const enlargedIcons = new Map([
+  [grokIcon, 16],
+  [desktopToolIcon("node"), 16],
+  [desktopToolIcon("herdr"), 14],
+]);
 
 const unquote = (value) => String(value || "").trim().replace(/^(["'])(.*)\1$/, "$2");
 const executableName = (value) => unquote(value).replace(/\\/g, "/").split("/").pop() || "";
@@ -70,6 +78,7 @@ export function desktopSessionActivity(tab) {
   return {
     application: application?.name || "",
     applicationIcon: application?.icon || "",
+    applicationIconSize: enlargedIcons.get(application?.icon) ?? 12,
     busy: working,
     notification: unread,
     status: error ? "error" : working ? "working" : blocked ? "idle" : unread ? "unread" : "idle",

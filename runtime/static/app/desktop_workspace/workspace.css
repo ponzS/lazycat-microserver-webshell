@@ -111,15 +111,67 @@
   border-bottom: 0;
 }
 
+.desktop-workspace-list-region {
+  display: flex;
+  position: relative;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
 .desktop-workspace-list {
+  min-width: 0;
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
   padding: 0 8px 20px;
   flex: 1 1 auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--chrome-line) transparent;
+  scrollbar-width: none;
+}
+
+.desktop-workspace-list::-webkit-scrollbar {
+  display: none;
+}
+
+.desktop-workspace-scrollbar {
+  position: absolute;
+  inset-block: 3px;
+  inset-inline-end: 4px;
+  width: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease;
+}
+
+.desktop-workspace-scrollbar.is-visible {
+  opacity: 1;
+}
+
+.desktop-workspace-scrollbar-thumb {
+  position: absolute;
+  inset: 0 0 auto;
+  touch-action: none;
+  user-select: none;
+}
+
+.desktop-workspace-scrollbar.is-visible .desktop-workspace-scrollbar-thumb {
+  pointer-events: auto;
+}
+
+.desktop-workspace-scrollbar-thumb::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 1px;
+  width: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--chrome-text-muted) 52%, transparent);
+  transition: width 150ms ease, background-color 150ms ease;
+}
+
+.desktop-workspace-scrollbar.is-engaged .desktop-workspace-scrollbar-thumb::before {
+  width: 5px;
+  background: color-mix(in srgb, var(--chrome-text-muted) 78%, transparent);
 }
 
 .desktop-workspace-instance {
@@ -351,10 +403,11 @@
 }
 
 .desktop-workspace-session-application-icon {
+  --application-icon-margin: calc((16px - var(--application-icon-size, 12px)) / 2);
   display: block;
-  width: 12px;
-  height: 12px;
-  margin: 2px 2px 0 auto;
+  width: var(--application-icon-size, 12px);
+  height: var(--application-icon-size, 12px);
+  margin: var(--application-icon-margin) var(--application-icon-margin) 0 auto;
   background: currentColor;
   -webkit-mask: no-repeat center / contain;
   mask: no-repeat center / contain;
@@ -626,6 +679,11 @@ body.is-desktop-workspace-reordering * {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .desktop-workspace-scrollbar,
+  .desktop-workspace-scrollbar-thumb::before {
+    transition: none;
+  }
+
   .desktop-workspace-expand {
     transition: opacity 125ms ease;
   }
