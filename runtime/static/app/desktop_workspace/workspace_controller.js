@@ -350,6 +350,18 @@ export function createDesktopWorkspaceController({
       return true;
     },
     select,
+    selectAdjacentSession(offset) {
+      if (disposed || reorder.isDragging()) return false;
+      const sessions = groups().filter((group) => group.running)
+        .flatMap((group) => group.tabs.map((tab) => ({ selector: group.selector, id: tab.id })));
+      if (!sessions.length) return false;
+      const current = sessions.findIndex((session) => session.selector === getActiveName() && session.id === getActiveTabId());
+      const index = current < 0 ? (offset > 0 ? 0 : sessions.length - 1)
+        : (current + offset + sessions.length) % sessions.length;
+      const { selector, id } = sessions[index];
+      collapsedGroups.delete(selector);
+      return select(selector, id);
+    },
     create,
     close,
     syncMode() {

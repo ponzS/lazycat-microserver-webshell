@@ -54,6 +54,7 @@ export function createAttachmentsController({
   showToast = () => {},
   copyText = async () => false,
   isMobileLayout = () => false,
+  shouldChooseUploadSource = isMobileLayout,
   shouldPasteSelectedFiles = isMobileLayout,
   ingestSelectedFiles = () => ({ handled: false }),
   measureTask = (_name, task) => task(),
@@ -278,17 +279,21 @@ export function createAttachmentsController({
     }
   };
 
-  const openDialog = () => {
+  const showDialog = (menu) => {
     if (disposed || !view.isAvailable?.()) {
       return false;
     }
-    closeBrowser({ focus: false });
-    prepareOverlayOpen();
+    if (!dialogOpen) {
+      closeBrowser({ focus: false });
+      prepareOverlayOpen();
+    }
     dialogOpen = true;
-    view.openDialog?.();
-    scheduleFocus(() => view.focusClipboard?.());
+    view.openDialog?.(menu);
+    scheduleFocus(() => view.focusDialog?.());
     return true;
   };
+
+  const openDialog = () => showDialog("files");
 
   const loadBrowserPath = async (path = browserCurrentPath, options = {}) => measureTask("attachment list refresh", async () => {
     if (disposed) {
@@ -835,7 +840,7 @@ export function createAttachmentsController({
     }
   };
 
-  const selectFiles = () => {
+  const openFilePicker = (options) => {
     if (disposed) {
       return false;
     }
@@ -848,9 +853,12 @@ export function createAttachmentsController({
       clipboardReservation: pastePaths ? null : reserveFileClipboard(),
     };
     closeDialog({ focus: false });
-    view.openFilePicker?.();
+    // Keep the picker on the source button's user-activation stack.
+    view.openFilePicker?.(options);
     return true;
   };
+
+  const selectFiles = () => shouldChooseUploadSource() ? showDialog("upload") : openFilePicker();
 
   const handleFileInputChange = () => {
     const selection = pendingFileSelection;
@@ -941,6 +949,7 @@ export function createAttachmentsController({
   };
 
   const lifecycle = lifecycleFactory({
+    windowObject,
     elements: view.elements,
     handlers: {
       onBreadcrumb: (event) => {
@@ -966,11 +975,16 @@ export function createAttachmentsController({
         triggerDownload([item.path]);
       },
       onCloseBrowser: () => closeBrowser({ focus: true }),
-      onCloseDialog: () => closeDialog({ focus: true }),
       onDialogBackdrop: (event) => {
-        if (event?.target === view.elements?.dialogBackdrop) {
-          closeDialog({ focus: true });
-        }
+        if (event?.target !== view.elements?.dialogBackdrop) return;
+        const touchDismissal = isMobileLayout() || event.pointerType === "touch"
+          || event.pointerType === "pen" || event.sourceCapabilities?.firesTouchEvents;
+        closeDialog({ focus: !touchDismissal });
+        if (touchDismissal) view.focusToggle?.();
+      },
+      onDialogKeydown: (event) => view.containDialogTab?.(event),
+      onResize: () => {
+        if (dialogOpen) view.positionDialog?.();
       },
       onDownloadSelected: downloadSelected,
       onFileInputCancel: handleFileInputCancel,
@@ -979,6 +993,11 @@ export function createAttachmentsController({
       onOpenBrowser: openBrowser,
       onOpenDialog: openDialog,
       onSelectFiles: selectFiles,
+      onChooseUploadLibrary: () => openFilePicker({ accept: "image/*,video/*", photoLibrary: true }),
+      onChooseUploadCamera: () => showDialog("camera"),
+      onChooseUploadBrowse: () => openFilePicker(),
+      onCapturePhoto: () => openFilePicker({ accept: "image/*", capture: true }),
+      onCaptureVideo: () => openFilePicker({ accept: "video/*", capture: true }),
       onSelectionChange: (event) => {
         const selection = view.resolveSelection?.(event);
         if (!selection?.path) {

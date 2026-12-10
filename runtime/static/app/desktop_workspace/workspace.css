@@ -70,7 +70,7 @@
   padding: 7px;
   margin: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 50%;
   background: transparent;
   color: var(--chrome-text);
 }
@@ -142,7 +142,7 @@
   height: 26px;
   padding: 5px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 50%;
   background: transparent;
   color: var(--chrome-text-muted);
   cursor: pointer;
@@ -229,7 +229,7 @@
   margin: 2px 0;
   padding: 0 5px 0 20px;
   min-height: 33px;
-  border-radius: 6px;
+  border-radius: var(--desktop-control-radius);
   transition: background-color 125ms ease;
 }
 
@@ -437,7 +437,7 @@ body.is-desktop-workspace-resizing * {
 .desktop-workspace-reorder-placeholder {
   box-sizing: border-box;
   border: 1px dashed var(--chrome-line);
-  border-radius: 6px;
+  border-radius: var(--desktop-control-radius);
   background: var(--panel-subtle-bg);
 }
 
@@ -447,7 +447,7 @@ body.is-desktop-workspace-resizing * {
 
 .is-desktop-workspace-dragging {
   box-sizing: border-box;
-  border-radius: 6px;
+  border-radius: var(--desktop-control-radius);
   background: var(--chrome-bg);
   box-shadow: 0 8px 24px var(--panel-shadow);
   opacity: 0.92;
@@ -485,7 +485,6 @@ body.is-desktop-workspace-reordering * {
   width: 32px;
   height: 32px;
   border: 1px solid var(--chrome-line);
-  border-radius: 7px;
   background: var(--chrome-bg);
   pointer-events: auto;
   transform: translateX(0);
@@ -582,26 +581,26 @@ body.is-desktop-workspace-reordering * {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .desktop-workspace-icon:not(:disabled):not([data-desktop-action="close"]):hover,
-  .desktop-workspace-toolbar > button:hover,
-  .desktop-workspace-toolbar .instance-switcher-btn:hover,
+  .desktop-workspace-icon:enabled:hover,
+  .desktop-workspace-toolbar > button:enabled:hover,
+  .desktop-workspace-toolbar .instance-switcher-btn:enabled:hover {
+    background: var(--panel-hover-bg);
+    color: var(--chrome-text-strong);
+  }
+
   .desktop-workspace-session:hover {
     background: var(--chrome-hover-bg);
     color: var(--chrome-text-strong);
   }
 
-  .desktop-workspace-icon.desktop-workspace-expand:not(:disabled):hover {
-    background: var(--chrome-bg);
+  .desktop-workspace-icon.desktop-workspace-expand:enabled:hover {
+    background: linear-gradient(var(--panel-hover-bg), var(--panel-hover-bg)) var(--chrome-bg);
   }
 
   .desktop-workspace-session:hover > .desktop-workspace-icon {
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
-  }
-
-  .desktop-workspace-session > .desktop-workspace-icon:not(:disabled):hover {
-    color: var(--chrome-text-strong);
   }
 
   .desktop-workspace-session:hover .desktop-workspace-session-application,

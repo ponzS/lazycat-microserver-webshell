@@ -117,6 +117,7 @@ for (const [icon, commands] of [
   ["fishshell", "fish"],
   ["terminal", "sh ash dash ksh tcsh csh pwsh powershell cmd"],
   ["columns-2", "zellij screen tmux"],
+  ["herdr", "herdr"],
   ["htop", "htop"],
   ["activity", "top btop atop glances iotop iftop nmon vmstat iostat free ps pstree watch"],
   ["scroll-text", "less more most man journalctl dmesg tail head"],
@@ -143,8 +144,15 @@ for (const [icon, commands] of [
   for (const command of commands.split(" ")) commandIcons.set(command, url);
 }
 
+const executableKey = (command) => command.trim().toLowerCase().replace(/\.(exe|cmd|bat)$/, "");
+
+export function isNodeExecutable(command) {
+  return /^node(?:js|\.js)?(?:[-_]?v?\d+(?:\.\d+)*)?$/.test(executableKey(command));
+}
+
 export function desktopToolIcon(command) {
-  const name = command.toLowerCase().replace(/\.(exe|cmd|bat)$/, "");
+  const name = executableKey(command);
+  if (isNodeExecutable(name)) return commandIcons.get("node");
   if (/^python(?:w)?\d+(?:\.\d+)*$/.test(name)) return commandIcons.get("python");
   if (/^pip\d+(?:\.\d+)*$/.test(name)) return commandIcons.get("pip");
   return commandIcons.get(name) || "";

@@ -315,6 +315,12 @@ export function createWorkspaceTabController({
     disposePane,
     isDisposed: () => disposed,
     movePaneToNewTab,
+    movePaneToExistingTab(tabId, paneId, targetTabId) {
+      if (disposed || tabId === targetTabId || !tabs.get(tabId)?.panes.has(paneId) || !tabs.has(targetTabId)) return false;
+      return postWorkspaceAction("move_pane_to_existing_tab", {
+        tab_id: tabId, pane_id: paneId, target_tab_id: targetTabId,
+      });
+    },
     moveTab,
     recreateTabButton,
     renameTab,

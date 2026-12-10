@@ -41,6 +41,12 @@ const emitRuntimeSupportAssets = {
       fileName: "tool-icons-LICENSE.txt",
       source: sourceAsset("app/desktop_workspace/tool_icons/LICENSE.md"),
     });
+    for (const [fileName, source] of [
+      ["agent-icons-LICENSE.txt", "app/desktop_workspace/agent_icons/LICENSE.md"],
+      ["herdr-LICENSE.txt", "app/desktop_workspace/tool_icons/LICENSE-herdr"],
+    ]) {
+      this.emitFile({ type: "asset", fileName, source: sourceAsset(source) });
+    }
     for (const fileName of [
       "app/bootstrap/legacy_service_worker_retirement.js",
       "ghostty-web.LICENSE",

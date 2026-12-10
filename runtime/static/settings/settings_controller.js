@@ -15,6 +15,8 @@ import {
   cloneMobileShortcutRows,
   cloneSettingsSnapshot,
   createDefaultDesktopShortcuts,
+  createDesktopShortcutPresetDefaults,
+  desktopShortcutBuiltinPresets,
   defaultMobileShortcutRows,
   displayShortcut,
   getShortcutKeyFromEvent,
@@ -65,6 +67,7 @@ export function createSettingsController({
   prepareOpen = noop,
   closeCustomSelect = noop,
   confirmAction = async () => false,
+  promptPresetName = async () => null,
   focusTerminal = noop,
   showToast = noop,
   measureTask = async (_name, task) => task(),
@@ -95,6 +98,12 @@ export function createSettingsController({
   openClientSettings = asyncNoop,
 } = {}) {
   const defaultDesktopShortcuts = createDefaultDesktopShortcuts(navigatorObject);
+  const desktopPresetStorageKey = `${storagePrefix}.desktopShortcutPreset`;
+  let preferredDesktopPresetID = "default";
+  try {
+    preferredDesktopPresetID = storage?.getItem(desktopPresetStorageKey) || "default";
+  } catch {}
+  let savingDesktopPreset = false;
   const forcePCModeStorageKey = `${storagePrefix}.forcePCMode`;
   const smoothCursorStorageKey = `${storagePrefix}.smoothCursorEnabled`;
   const legacyPCLayoutStorageKey = `${storagePrefix}.legacyPCLayout`;
@@ -189,9 +198,30 @@ export function createSettingsController({
     }
   };
 
+  const desktopPresetOptions = () => [
+    ...desktopShortcutBuiltinPresets,
+    ...Object.entries(snapshot.desktopShortcutPresets)
+      .filter(([id]) => id.startsWith("custom-"))
+      .map(([id, preset]) => ({ id, name: preset.name })),
+  ];
+  const activeDesktopPresetID = () => desktopPresetOptions().some(({ id }) => id === preferredDesktopPresetID)
+    ? preferredDesktopPresetID : "default";
+  const currentDesktopShortcuts = () => {
+    const id = activeDesktopPresetID();
+    if (id === "default") return snapshot.desktopShortcuts;
+    return snapshot.desktopShortcutPresets[id]?.shortcuts ?? createDesktopShortcutPresetDefaults(id, navigatorObject);
+  };
+
+  const renderDesktopShortcuts = () => {
+    const id = activeDesktopPresetID();
+    view.renderDesktopShortcutPresets?.(desktopPresetOptions(), id);
+    view.renderDesktopShortcuts?.(currentDesktopShortcuts());
+    view.setSaving?.("desktopShortcuts", savingDesktopPreset);
+  };
+
   const rebuildDesktopShortcutActionMap = () => {
     desktopShortcutActionMap = new Map();
-    for (const item of snapshot.desktopShortcuts) {
+    for (const item of currentDesktopShortcuts()) {
       const shortcut = normalizeShortcutDefinition(item.shortcut);
       if (shortcut) desktopShortcutActionMap.set(shortcut, item.action);
     }
@@ -214,7 +244,7 @@ export function createSettingsController({
     view.setScrollback?.(snapshot.terminalScrollback);
     view.syncToggles?.(snapshot, { debugMode: isDebugModeEnabled() });
     view.renderMobileShortcuts?.(snapshot.mobileShortcuts);
-    view.renderDesktopShortcuts?.(snapshot.desktopShortcuts);
+    renderDesktopShortcuts();
     renderFonts();
     view.syncMobileNavigation?.({ isMobile: isMobileLayout(), mobileView });
     syncDebugControls();
@@ -443,21 +473,54 @@ export function createSettingsController({
     savingKind: "mobileShortcuts",
   });
 
-  const saveDesktopShortcuts = (shortcuts, { reset = false } = {}) => enqueueMutation({
-    field: "desktopShortcuts",
-    value: cloneDesktopShortcuts(shortcuts),
-    patch: { desktop_shortcuts: reset ? null : serializeDesktopShortcuts(shortcuts) },
-    savingKind: "desktopShortcuts",
-  });
+  const selectDesktopPreset = (id) => {
+    if (!desktopPresetOptions().some((preset) => preset.id === id)) return;
+    preferredDesktopPresetID = id;
+    persistLocal(desktopPresetStorageKey, id);
+    closeDesktopEditor();
+    rebuildDesktopShortcutActionMap();
+    renderDesktopShortcuts();
+  };
+
+  const saveDesktopShortcuts = async (id, shortcuts, { reset = false, name = "" } = {}) => {
+    if (savingDesktopPreset) return;
+    savingDesktopPreset = true;
+    view.setSaving?.("desktopShortcuts", true);
+    const bindings = reset ? null : serializeDesktopShortcuts(shortcuts);
+    try {
+      if (id === "default") {
+        await enqueueMutation({
+          field: "desktopShortcuts",
+          value: cloneDesktopShortcuts(shortcuts),
+          patch: { desktop_shortcuts: bindings },
+          refreshFonts: false,
+        });
+      } else {
+        await enqueueMutation({
+          field: "desktopShortcutPresets",
+          value: {
+            ...snapshot.desktopShortcutPresets,
+            [id]: { name: name || snapshot.desktopShortcutPresets[id]?.name || "", shortcuts },
+          },
+          patch: { desktop_shortcut_preset: { id, name: name || snapshot.desktopShortcutPresets[id]?.name || "", shortcuts: bindings } },
+          refreshFonts: false,
+        });
+      }
+    } finally {
+      savingDesktopPreset = false;
+      if (!disposed) renderDesktopShortcuts();
+    }
+  };
 
   const setActiveTab = (tabID) => {
+    closeCustomSelect();
     const next = view.setActiveTab?.(tabID) || "terminal";
     if (next !== "mobile-shortcuts") cancelMobileShortcutInteraction();
     if (next === "theme") renderThemeSettings();
     else hideThemeScrollbar();
     if (next === "mobile-shortcuts") view.renderMobileShortcuts?.(snapshot.mobileShortcuts);
     else hideMobileShortcutsScrollbar();
-    if (next === "desktop-shortcuts") view.renderDesktopShortcuts?.(snapshot.desktopShortcuts);
+    if (next === "desktop-shortcuts") renderDesktopShortcuts();
     else hideDesktopShortcutsScrollbar();
     setServiceForwardingSelected(next === "service-forwards");
     view.syncMobileNavigation?.({ isMobile: isMobileLayout(), mobileView });
@@ -521,8 +584,9 @@ export function createSettingsController({
   };
 
   const openDesktopEditor = ({ index = -1 } = {}) => {
-    const existing = snapshot.desktopShortcuts[index] || null;
-    desktopShortcutEditorState = { index };
+    if (savingDesktopPreset) return;
+    const existing = currentDesktopShortcuts()[index] || null;
+    desktopShortcutEditorState = { index, shortcutID: existing?.id, presetID: activeDesktopPresetID() };
     view.openDesktopShortcutEditor?.(existing);
     scheduleFocus(() => view.elements?.desktopShortcutLabelInput?.focus?.());
   };
@@ -543,15 +607,22 @@ export function createSettingsController({
   };
 
   const submitDesktopShortcut = () => {
+    if (!desktopShortcutEditorState || desktopShortcutEditorState.presetID !== activeDesktopPresetID()) return;
+    const { index, shortcutID } = desktopShortcutEditorState;
+    if (index >= 0 && currentDesktopShortcuts()[index]?.id !== shortcutID) {
+      closeDesktopEditor();
+      view.setFeedback?.("快捷键设置已更新，请重新打开编辑。", "error");
+      return;
+    }
     try {
       const shortcut = buildDesktopShortcut({
         draft: view.readDesktopShortcutDraft?.(),
-        shortcuts: snapshot.desktopShortcuts,
+        shortcuts: currentDesktopShortcuts(),
         editorState: desktopShortcutEditorState,
         navigatorObject,
       });
-      const shortcuts = applyDesktopShortcutEdit(snapshot.desktopShortcuts, desktopShortcutEditorState, shortcut);
-      saveDesktopShortcuts(shortcuts).catch((error) => view.setFeedback?.(error.message || "PC快捷键保存失败。", "error"));
+      const shortcuts = applyDesktopShortcutEdit(currentDesktopShortcuts(), desktopShortcutEditorState, shortcut);
+      saveDesktopShortcuts(activeDesktopPresetID(), shortcuts).catch((error) => view.setFeedback?.(error.message || "PC快捷键保存失败。", "error"));
       closeDesktopEditor();
     } catch (error) {
       view.setFeedback?.(error.message || "PC快捷键设置无效。", "error");
@@ -571,14 +642,16 @@ export function createSettingsController({
   };
 
   const deleteCurrentDesktopShortcut = async () => {
-    const index = Number(desktopShortcutEditorState?.index ?? -1);
-    const shortcut = snapshot.desktopShortcuts[index];
+    const editor = desktopShortcutEditorState;
+    const index = Number(editor?.index ?? -1);
+    const shortcut = currentDesktopShortcuts()[index];
     if (!shortcut) return;
     if (!await confirmAction(`删除快捷键「${shortcut.label}」？`, {
       title: "删除快捷键", okText: "删除", cancelText: "取消", danger: true,
     })) return;
-    const shortcuts = removeDesktopShortcut(snapshot.desktopShortcuts, index);
-    await saveDesktopShortcuts(shortcuts);
+    if (editor !== desktopShortcutEditorState || currentDesktopShortcuts()[index]?.id !== shortcut.id) return;
+    const shortcuts = removeDesktopShortcut(currentDesktopShortcuts(), index);
+    await saveDesktopShortcuts(editor.presetID, shortcuts);
     closeDesktopEditor();
   };
 
@@ -1122,12 +1195,34 @@ export function createSettingsController({
       event.stopImmediatePropagation?.();
     },
     onMobileShortcutBlur: cancelMobileShortcutInteraction,
+    onDesktopPresetChange: (event) => selectDesktopPreset(event.target.value),
+    onDesktopPresetAdd: async () => {
+      const name = (await promptPresetName())?.trim();
+      if (disposed || !name) return;
+      if (Array.from(name).length > 32) {
+        view.setFeedback?.("预设名称不能超过 32 个字符。", "error");
+        return;
+      }
+      if (desktopPresetOptions().some((preset) => preset.name.toLowerCase() === name.toLowerCase())) {
+        view.setFeedback?.("已有同名快捷键预设。", "error");
+        return;
+      }
+      const id = `custom-${Array.from(globalThis.crypto.getRandomValues(new Uint32Array(4)), (value) => value.toString(16).padStart(8, "0")).join("")}`;
+      try {
+        await saveDesktopShortcuts(id, cloneDesktopShortcuts(currentDesktopShortcuts()), { name });
+        if (!disposed) selectDesktopPreset(id);
+      } catch (error) {
+        view.setFeedback?.(error.message || "快捷键预设保存失败。", "error");
+      }
+    },
     onDesktopShortcutAdd: () => openDesktopEditor({ index: -1 }),
     onDesktopShortcutReset: async () => {
-      if (!await confirmAction("恢复默认PC快捷键？当前自定义配置会被替换。", {
+      const id = activeDesktopPresetID();
+      if (id.startsWith("custom-") || !await confirmAction("将当前快捷键预设恢复为初始配置？", {
         title: "恢复默认", okText: "恢复", cancelText: "取消",
       })) return;
-      return saveDesktopShortcuts(defaultDesktopShortcuts, { reset: true })
+      if (id !== activeDesktopPresetID()) return;
+      return saveDesktopShortcuts(id, createDesktopShortcutPresetDefaults(id, navigatorObject), { reset: true })
         .catch((error) => view.setFeedback?.(error.message || "PC快捷键恢复默认失败。", "error"));
     },
     onDesktopShortcutListClick: (event) => {
@@ -1151,7 +1246,7 @@ export function createSettingsController({
       .catch((error) => view.setFeedback?.(error.message || "PC快捷键删除失败。", "error")),
     onDesktopShortcutFieldsChange: () => view.syncDesktopShortcutCapture?.(),
     onDesktopShortcutCaptureKeydown: (event) => {
-      if (event.key === "Tab") return;
+      if (event.key === "Tab" && !event.ctrlKey && !event.altKey && !event.metaKey) return;
       event.preventDefault?.();
       view.updateDesktopShortcutCaptureFromEvent?.(event);
     },
@@ -1223,7 +1318,7 @@ export function createSettingsController({
     getDesktopMouseClipboardEnabled: () => snapshot.desktopMouseClipboardEnabled,
     getDesktopShortcutsBarEnabled: () => snapshot.desktopShortcutsBarEnabled,
     getDesktopShortcutHint(action) {
-      const shortcut = snapshot.desktopShortcuts.find((item) => item.action === action);
+      const shortcut = currentDesktopShortcuts().find((item) => item.action === action);
       return shortcut ? displayShortcut(shortcut.shortcut, navigatorObject) : "";
     },
     getRestartWorkspaceRestoreEnabled: () => snapshot.restartWorkspaceRestoreEnabled,
@@ -1246,7 +1341,7 @@ export function createSettingsController({
       view.syncMobileNavigation?.({ isMobile: isMobileLayout(), mobileView });
     },
     handleDesktopLayoutChange() {
-      view.renderDesktopShortcuts?.(snapshot.desktopShortcuts);
+      renderDesktopShortcuts();
     },
     handleTerminalFontSizeShortcut(event) {
       const action = terminalFontSizeShortcutAction(event, navigatorObject);
@@ -1265,11 +1360,14 @@ export function createSettingsController({
       if (loadPromise) return loadPromise;
       const expectedLoadGeneration = ++loadGeneration;
       const expectedControllerGeneration = controllerGeneration;
-      loadPromise = measureTask("settings load", () => runRequest((signal) => api.load({ signal })))
-        .then(async (raw) => {
-          if (disposed || expectedLoadGeneration !== loadGeneration || expectedControllerGeneration !== controllerGeneration) return;
-          await applyServerState(raw, { deferFontLoad });
-        })
+      loadPromise = persistChain.then(async () => {
+        if (disposed || expectedLoadGeneration !== loadGeneration) return;
+        const expectedMutation = mutationSequence;
+        const raw = await measureTask("settings load", () => runRequest((signal) => api.load({ signal })));
+        if (disposed || expectedLoadGeneration !== loadGeneration
+          || expectedControllerGeneration !== controllerGeneration || expectedMutation !== mutationSequence) return;
+        await applyServerState(raw, { deferFontLoad });
+      })
         .finally(() => {
           if (expectedLoadGeneration === loadGeneration) loadPromise = null;
         });

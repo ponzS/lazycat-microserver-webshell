@@ -23,9 +23,15 @@ export function createAttachmentsView({
   const elements = {
     toggle: byID("attachmentToggle"),
     dialogBackdrop: byID("attachmentBackdrop"),
-    dialogClose: byID("attachmentClose"),
+    dialogPanel: byID("attachmentPanel"),
+    dialogTitle: byID("attachmentTitle"),
     clipboardButton: byID("attachmentClipboard"),
     fileButton: byID("attachmentFile"),
+    uploadLibrary: byID("attachmentUploadLibrary"),
+    uploadCamera: byID("attachmentUploadCamera"),
+    uploadBrowse: byID("attachmentUploadBrowse"),
+    capturePhoto: byID("attachmentCapturePhoto"),
+    captureVideo: byID("attachmentCaptureVideo"),
     browserButton: byID("attachmentDownload"),
     browserBackdrop: byID("attachmentBrowserBackdrop"),
     browserBack: byID("attachmentBrowserBack"),
@@ -195,6 +201,46 @@ export function createAttachmentsView({
     return panel;
   };
 
+  const positionDialog = () => {
+    const { dialogBackdrop, dialogPanel, toggle } = elements;
+    if (!dialogBackdrop || !dialogPanel) return;
+
+    const margin = 8;
+    const gap = 4;
+    const viewport = windowObject.visualViewport;
+    const leftEdge = viewport?.offsetLeft ?? 0;
+    const topEdge = viewport?.offsetTop ?? 0;
+    const viewportWidth = viewport?.width ?? windowObject.innerWidth;
+    const viewportHeight = viewport?.height ?? windowObject.innerHeight;
+    const rightEdge = leftEdge + viewportWidth;
+    const bottomEdge = topEdge + viewportHeight;
+    const bounds = toggle?.getBoundingClientRect();
+    const hasAnchor = bounds?.width > 0 && bounds.right > leftEdge && bounds.left < rightEdge
+      && bounds.bottom > topEdge && bounds.top < bottomEdge;
+    const column = hasAnchor ? toggle.closest(".desktop-workspace-sidebar")?.getBoundingClientRect() : null;
+    const preferredWidth = column ? column.width - margin * 2 : 280;
+    const width = Math.max(1, Math.min(viewportWidth - margin * 2, preferredWidth));
+    const anchorX = hasAnchor ? bounds.left + bounds.width / 2 : leftEdge + margin;
+    let left = hasAnchor ? bounds.left : anchorX;
+    if (column) left = column.left + margin;
+    else if (hasAnchor && anchorX > leftEdge + viewportWidth / 2) left = bounds.right - width;
+    const x = Math.max(leftEdge + margin, Math.min(left, rightEdge - width - margin));
+    dialogPanel.style.setProperty("--file-menu-width", `${width}px`);
+    dialogPanel.style.setProperty("--file-menu-left", `${x}px`);
+    dialogPanel.style.setProperty("--file-menu-origin-x", `${Math.max(0, Math.min(width, anchorX - x))}px`);
+
+    const belowTop = hasAnchor ? Math.max(topEdge + margin, bounds.bottom + gap) : topEdge + margin;
+    const heightBelow = bottomEdge - margin - belowTop;
+    const aboveBottom = hasAnchor ? Math.min(bottomEdge - margin, bounds.top - gap) : topEdge;
+    const heightAbove = aboveBottom - topEdge - margin;
+    const naturalHeight = dialogPanel.scrollHeight + dialogPanel.offsetHeight - dialogPanel.clientHeight;
+    const placeBelow = heightBelow >= naturalHeight || heightBelow >= heightAbove;
+    dialogPanel.style.setProperty("--file-menu-max-height", `${Math.max(1, placeBelow ? heightBelow : heightAbove)}px`);
+    const y = placeBelow ? belowTop : aboveBottom - dialogPanel.offsetHeight;
+    dialogPanel.style.setProperty("--file-menu-top", `${y}px`);
+    dialogPanel.style.setProperty("--file-menu-origin-y", placeBelow ? "top" : "bottom");
+  };
+
   return {
     elements,
     closeBrowser() {
@@ -204,9 +250,8 @@ export function createAttachmentsView({
       documentObject?.body?.classList?.remove?.("attachment-browser-open");
     },
     closeDialog() {
-      if (elements.dialogBackdrop) {
-        elements.dialogBackdrop.hidden = true;
-      }
+      if (elements.dialogBackdrop) elements.dialogBackdrop.hidden = true;
+      elements.toggle?.setAttribute("aria-expanded", "false");
     },
     blurFileInput() {
       elements.fileInput?.blur?.();
@@ -230,8 +275,12 @@ export function createAttachmentsView({
     focusBrowserBack() {
       elements.browserBack?.focus?.();
     },
-    focusClipboard() {
-      elements.clipboardButton?.focus?.();
+    focusDialog() {
+      elements.dialogPanel?.querySelector("[data-attachment-menu]:not([hidden]) button:not([hidden]):enabled")
+        ?.focus({ preventScroll: true });
+    },
+    focusToggle() {
+      elements.toggle?.focus?.({ preventScroll: true });
     },
     isAvailable() {
       return Boolean(elements.dialogBackdrop || elements.browserBackdrop);
@@ -251,13 +300,39 @@ export function createAttachmentsView({
         elements.browserBackdrop.hidden = false;
       }
     },
-    openDialog() {
-      if (elements.dialogBackdrop) {
-        elements.dialogBackdrop.hidden = false;
+    openDialog(menu = "files") {
+      if (!elements.dialogBackdrop) return;
+      const title = { files: "文件管理", upload: "上传文件", camera: "拍照或录像" }[menu];
+      if (elements.dialogTitle) elements.dialogTitle.textContent = translate(title);
+      for (const section of elements.dialogPanel?.querySelectorAll("[data-attachment-menu]") || []) {
+        section.hidden = section.dataset.attachmentMenu !== menu;
       }
+      if (elements.uploadCamera && elements.fileInput) {
+        elements.uploadCamera.hidden = !("capture" in elements.fileInput);
+      }
+      elements.dialogBackdrop.hidden = false;
+      positionDialog();
+      elements.toggle?.setAttribute("aria-expanded", "true");
     },
-    openFilePicker() {
-      elements.fileInput?.click?.();
+    positionDialog,
+    containDialogTab(event) {
+      if (event.key !== "Tab") return;
+      const controls = Array.from(elements.dialogPanel?.querySelectorAll("button:not(:disabled)") || [])
+        .filter((button) => button.getClientRects().length);
+      const from = event.shiftKey ? controls.at(0) : controls.at(-1);
+      if (documentObject.activeElement !== from) return;
+      event.preventDefault();
+      (event.shiftKey ? controls.at(-1) : controls.at(0))?.focus();
+    },
+    openFilePicker({ accept = "", capture = false, photoLibrary = false } = {}) {
+      const { fileInput } = elements;
+      if (!fileInput) return;
+      fileInput.accept = accept;
+      fileInput.multiple = !capture;
+      if (capture) fileInput.setAttribute("capture", "environment");
+      else fileInput.removeAttribute("capture");
+      if (photoLibrary) windowObject?.android_window?.PreferPhotoPickerForNextInput?.();
+      fileInput.click();
     },
     removeUpload(id) {
       const panel = uploadPanels.get(id);

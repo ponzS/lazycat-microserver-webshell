@@ -61,3 +61,5 @@ Agent v61 沿用 v60 的终端帧、工作区和快照能力。Provider 使用�
 Agent v65 随实例目录权限提示发布。Provider 使用实例用户检查目录权限，通过文件列表脚本输出识别权限拒绝并返回 HTTP 403。v64 继续支持 attach、工作区恢复和快照协商。
 
 Provider 为 v66 工作区声明 `move_pane_to_existing_tab`。v65 继续支持原有 attach、恢复和快照协商。
+
+`GET /api/settings` 随设置快照返回 `desktop_shortcut_presets`。`PUT /api/settings` 通过 `desktop_shortcut_preset` 更新一个预设，字段为 `id`、`name` 和 `shortcuts`。内置 macOS/Linux 的 `shortcuts: null` 恢复预设的初始配置，`[]` 保存空配置。默认预设沿用旧客户端使用的 `desktop_shortcuts`。

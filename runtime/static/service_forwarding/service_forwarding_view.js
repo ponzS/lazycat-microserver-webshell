@@ -1,3 +1,5 @@
+import { setSelectValue } from "../ui/select_controller.js";
+
 export function createServiceForwardingView({
   documentObject = globalThis.document,
   EventCtor = globalThis.Event,
@@ -72,7 +74,7 @@ export function createServiceForwardingView({
       if (elements.formTitle) {
         elements.formTitle.textContent = editing ? "编辑服务" : "添加服务";
       }
-      setValue(elements.protocolInput, upstream.protocol === "https" ? "https" : "http");
+      setSelectValue(elements.protocolInput, upstream.protocol === "https" ? "https" : "http");
       setValue(elements.hostInput, upstream.host || "127.0.0.1");
       if (elements.hostInput) {
         elements.hostInput.title = physicalTarget ? "目标地址由物理机访问，可填写主机名、局域网或公网 IP" : "";
@@ -184,7 +186,7 @@ export function createServiceForwardingView({
       if (elements.formTitle) {
         elements.formTitle.textContent = "添加服务";
       }
-      setValue(elements.protocolInput, "http");
+      setSelectValue(elements.protocolInput, "http");
       setValue(elements.hostInput, "127.0.0.1");
       setValue(elements.portInput, "");
       setValue(elements.pathInput, "");

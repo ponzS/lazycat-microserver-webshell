@@ -100,3 +100,5 @@ Provider 显式保留 v57–v9 的 attach 和 v57–v27 的工作区恢复；v56
 Agent v60 将尺寸控制绑定到单个 pane 的已连接客户端。显式接管使用点击时观察到的 `owner_epoch`（首次为 `0`）和新的 `resize_epoch`。后续调整使用首次授权的代次，切换持有者或断开连接会使旧授权失效。普通输入和协议应答只传递字节。
 
 Agent v67 accompanies the instance display-name metadata in the provider list. It uses the v66 terminal protocol and supports attaching to v66 agents.
+
+Agent v68 accompanies the provider-side Web keyboard presets. Terminal frames and snapshots retain the v67 format. Moving an existing pane into a session is supported by v66, v67, and v68.

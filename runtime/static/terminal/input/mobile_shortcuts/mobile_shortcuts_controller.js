@@ -174,13 +174,18 @@ export function createMobileShortcutsController({
         return false;
       }
     }
-    const bridge = globalThis.lzc_vibrate;
-    if (!bridge || typeof bridge.Vibrate !== "function") {
-      return false;
-    }
     try {
-      bridge.Vibrate(0);
-      return true;
+      const android = globalThis.lzc_vibrate;
+      if (typeof android?.Vibrate === "function") {
+        android.Vibrate(0);
+        return true;
+      }
+      const ios = windowObject?.webkit?.messageHandlers?.VibrateDevice;
+      if (typeof ios?.postMessage === "function") {
+        void Promise.resolve(ios.postMessage({ duration: 0 })).catch(() => {});
+        return true;
+      }
+      return windowObject?.navigator?.vibrate?.(10) === true;
     } catch (error) {
       return false;
     }

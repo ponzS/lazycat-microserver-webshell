@@ -4,6 +4,8 @@ The SVGs are bundled locally and displayed as monochrome masks.
 
 The LazyCat mark for lzc-cli and hclient-cli uses the official LightOS HPortalShellKit `HPortalShellLazyCatLogo.svg` geometry with a transparent eye for monochrome display.
 
+The [Herdr logo](https://github.com/herdrdev/herdr/blob/065ef9d6a531c49fb8bee7e818ef837065b21ee9/assets/logo.svg) uses the upstream Apache-2.0 artwork with its background removed and view box cropped for monochrome display. The full license ships as `herdr-LICENSE.txt`.
+
 Other brand artwork is copied from [Simple Icons 13.21.0](https://github.com/simple-icons/simple-icons/tree/13.21.0/icons). The collection is CC0. Individual brands retain their trademarks. Upstream supplies the following artwork-specific licenses and sources.
 
 - [Neovim](https://neovim.io) — [CC-BY-SA-3.0](https://creativecommons.org/licenses/by-sa/3.0/)

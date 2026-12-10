@@ -1,7 +1,7 @@
 import { desktopAgentIdentity } from "./agent_icons.js";
-import { desktopToolIcon } from "./tool_icons.js";
+import { desktopToolIcon, isNodeExecutable } from "./tool_icons.js";
 
-const unquote = (value) => String(value || "").replace(/^(["'])(.*)\1$/, "$2");
+const unquote = (value) => String(value || "").trim().replace(/^(["'])(.*)\1$/, "$2");
 const executableName = (value) => unquote(value).replace(/\\/g, "/").split("/").pop() || "";
 
 // This describes the actual foreground entry point, not a list of AI brands.
@@ -13,16 +13,18 @@ const foregroundTool = (pane) => {
   const tokens = (String(pane.processCommandLine || "").match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) || []).map(unquote);
   const command = executableName(pane.command || tokens[0]);
   const launcher = executableName(tokens[0] || command);
+  const nodeLauncher = isNodeExecutable(launcher);
+  const runtime = () => ({ name: command, icon: desktopToolIcon(nodeLauncher ? launcher : command) });
   // npm overwrites argv[0] with a process title, including its subcommand.
-  const node = /^(?:node|nodejs|bun)(?:\.exe)?$/i.test(command);
+  const node = nodeLauncher || isNodeExecutable(command) || /^bun(?:\.exe)?$/i.test(command);
   if ((node || command === launcher || command.startsWith(launcher + " ")) && /^(?:npm|npx|pnpm|pnpx|yarn|yarnpkg)$/.test(launcher)) return tool(launcher);
-  if (!/^(?:node|nodejs|bun|deno|python(?:w|\d+(?:\.\d+)*)?|ruby|perl|dotnet)(?:\.exe)?$/i.test(launcher)) return tool(command);
+  if (!nodeLauncher && !/^(?:bun|deno|python(?:w|\d+(?:\.\d+)*)?|ruby|perl|dotnet)(?:\.exe)?$/i.test(launcher)) return runtime();
   let entry = "";
   for (let index = 1; index < tokens.length; index += 1) {
     const token = tokens[index];
-    if (["-c", "-e", "--eval", "-p", "--print"].includes(token)) return tool(command);
+    if (["-c", "-e", "--eval", "-p", "--print"].includes(token)) return runtime();
     if (token === "-m") return /^[A-Za-z_]\w*(?:\.\w+)*$/.test(tokens[index + 1] || "")
-      ? tool(tokens[index + 1].split(".")[0]) : tool(command);
+      ? tool(tokens[index + 1].split(".")[0]) : runtime();
     if (["--require", "-r", "--loader", "--experimental-loader", "--import", "--title", "-W", "-X"].includes(token)) {
       index += 1;
       continue;
@@ -32,12 +34,12 @@ const foregroundTool = (pane) => {
       if (token.includes("=") || ["--", "-u", "-B", "-E", "-I", "-O", "-OO", "-s", "-S", "-q", "-i",
         "-A", "--allow-all", "--no-warnings", "--no-deprecation", "--enable-source-maps", "--nolazy",
         "--use-strict", "--inspect", "--inspect-brk", "--experimental-strip-types"].includes(token)) continue;
-      return tool(command);
+      return runtime();
     }
     entry = token;
     break;
   }
-  if (!entry) return tool(command);
+  if (!entry) return runtime();
   const parts = entry.replace(/\\/g, "/").split("/");
   const packageIndex = parts.lastIndexOf("node_modules");
   const entryName = executableName(entry).replace(/\.(?:js|cjs|mjs|py|rb|pl|dll)$/i, "") || command;
