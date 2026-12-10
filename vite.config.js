@@ -44,6 +44,7 @@ const emitRuntimeSupportAssets = {
     for (const [fileName, source] of [
       ["agent-icons-LICENSE.txt", "app/desktop_workspace/agent_icons/LICENSE.md"],
       ["herdr-LICENSE.txt", "app/desktop_workspace/tool_icons/LICENSE-herdr"],
+      ["theme-LICENSE.txt", "appearance/theme-LICENSE.txt"],
     ]) {
       this.emitFile({ type: "asset", fileName, source: sourceAsset(source) });
     }
