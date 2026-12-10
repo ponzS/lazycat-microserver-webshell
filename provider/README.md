@@ -14,6 +14,7 @@
 - `workspace.go`、`workspace_recovery.go`：工作区 HTTP 接口与按账号/实例保存的可选重启恢复描述。
 - `client_terminal.go`、`client_recovery.go`：PC 票据/Unified 转发与可选布局恢复，共用账号隔离的文档存储，不引用容器安装逻辑。
 - `attachments.go`、`settings.go`、`devices.go`：原文件、设置和设备接口。
+- `diagnostic_download.go`：Android 微服 WebView 的同源日志下载入口。按认证账号隔离，Markdown 只保留在内存中，下载链接有效期为两分钟。
 - `dependencies.go`：显式列出沿用原调用形式的 Core/Unix/日志接口别名，便于审查跨包依赖。
 
 ## 边界与约束

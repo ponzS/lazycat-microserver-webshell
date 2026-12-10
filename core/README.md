@@ -102,3 +102,5 @@ Agent v60 将尺寸控制绑定到单个 pane 的已连接客户端。显式接�
 Agent v67 accompanies the instance display-name metadata in the provider list. It uses the v66 terminal protocol and supports attaching to v66 agents.
 
 Agent v68 accompanies the provider-side Web keyboard presets. Terminal frames and snapshots retain the v67 format. Moving an existing pane into a session is supported by v66, v67, and v68.
+
+Agent v69 accompanies the provider-side Android WebShell diagnostic downloads. Terminal frames and snapshots retain the v68 format, and v68 agents remain compatible.
