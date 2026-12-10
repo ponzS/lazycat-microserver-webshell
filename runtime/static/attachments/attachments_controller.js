@@ -91,8 +91,11 @@ export function createAttachmentsController({
   const navigatorObject = windowObject?.navigator;
   const userAgent = String(navigatorObject?.userAgent || "");
   const isAndroid = /Android/i.test(userAgent);
-  const isEmbeddedIOS = userAgent.includes("Lazycat_103") || (
-    (/iPhone|iPad|iPod/i.test(userAgent) || (navigatorObject?.platform === "MacIntel" && navigatorObject.maxTouchPoints > 1))
+  const isLazycatIOS = userAgent.includes("Lazycat_103");
+  const isIOS = isLazycatIOS || /iPhone|iPad|iPod/i.test(userAgent)
+    || (navigatorObject?.platform === "MacIntel" && navigatorObject.maxTouchPoints > 1);
+  const isEmbeddedIOS = isLazycatIOS || (
+    isIOS
     && /AppleWebKit/i.test(userAgent) && !/Safari\/|CriOS|FxiOS|EdgiOS/i.test(userAgent)
   );
   const uploadIsCurrent = (upload) => !disposed && uploads.get(upload?.id) === upload;
@@ -995,7 +998,8 @@ export function createAttachmentsController({
       onSelectFiles: selectFiles,
       onChooseUploadLibrary: () => openFilePicker({ accept: "image/*,video/*", photoLibrary: true }),
       onChooseUploadCamera: () => showDialog("camera"),
-      onChooseUploadBrowse: () => openFilePicker(),
+      // WebKit routes the generic data type straight to Files, where media files are still selectable.
+      onChooseUploadBrowse: () => openFilePicker(isIOS ? { accept: "application/octet-stream" } : undefined),
       onCapturePhoto: () => openFilePicker({ accept: "image/*", capture: true }),
       onCaptureVideo: () => openFilePicker({ accept: "video/*", capture: true }),
       onSelectionChange: (event) => {
