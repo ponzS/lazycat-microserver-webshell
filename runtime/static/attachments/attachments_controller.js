@@ -10,8 +10,8 @@ import {
   maxAttachmentDownloadCount,
   maxAttachmentUploadBytes,
   maxAttachmentUploadCount,
-  normalizeAttachmentBrowserMemory,
   normalizeAttachmentBrowserPath,
+  normalizeAttachmentBrowserSort,
   normalizeAttachmentEntries,
   normalizeAttachmentTarget,
   sortAttachmentEntries,
@@ -68,7 +68,7 @@ export function createAttachmentsController({
   let browserTargetName = "";
   let browserCurrentPath = "";
   let browserParentPath = "";
-  let browserEntries = [];
+  let browserEntries = null;
   let browserEntriesByPath = new Map();
   let browserSelectedPaths = new Set();
   let browserSort = { ...attachmentBrowserDefaultSort };
@@ -77,8 +77,6 @@ export function createAttachmentsController({
   let browserFeedback = { message: "", tone: "info" };
   let browserRequestGeneration = 0;
   let browserMemoryScope = "";
-  let browserRestorePending = false;
-  let browserRestoreFallback = null;
   let browserEdgeSwipe = null;
   let clipboardReadGeneration = 0;
   let pendingFileSelection = null;
@@ -100,31 +98,28 @@ export function createAttachmentsController({
   );
   const uploadIsCurrent = (upload) => !disposed && uploads.get(upload?.id) === upload;
 
-  const readBrowserMemory = (scope) => {
+  const readBrowserSort = (scope) => {
     if (!scope || !storage?.getItem) {
       return null;
     }
     try {
-      return normalizeAttachmentBrowserMemory(JSON.parse(storage.getItem(
+      const stored = JSON.parse(storage.getItem(
         attachmentBrowserStorageKey({ targetName: browserTargetName, root: scope }, storagePrefix),
-      ) || "null"));
+      ) || "null");
+      return stored ? normalizeAttachmentBrowserSort(stored.sort || stored) : null;
     } catch {
       return null;
     }
   };
 
-  const persistBrowserMemory = () => {
-    if (!browserMemoryScope || !browserCurrentPath || !storage?.setItem || !browserTargetName) {
+  const persistBrowserSort = () => {
+    if (!browserMemoryScope || !storage?.setItem || !browserTargetName) {
       return false;
     }
-    const value = {
-      path: normalizeAttachmentBrowserPath(browserCurrentPath),
-      sort: { ...browserSort },
-    };
     try {
       storage.setItem(
         attachmentBrowserStorageKey({ targetName: browserTargetName, root: browserMemoryScope }, storagePrefix),
-        JSON.stringify(value),
+        JSON.stringify({ sort: browserSort }),
       );
       return true;
     } catch {
@@ -142,26 +137,6 @@ export function createAttachmentsController({
     root: payload?.root,
   });
 
-  const browserListingSnapshot = () => ({
-    currentPath: browserCurrentPath,
-    entries: browserEntries.map((entry) => ({ ...entry })),
-    entriesByPath: new Map(browserEntriesByPath),
-    parentPath: browserParentPath,
-    selectedPaths: new Set(browserSelectedPaths),
-    sort: { ...browserSort },
-  });
-
-  const applyBrowserListingSnapshot = (snapshot) => {
-    if (!snapshot) {
-      return;
-    }
-    browserCurrentPath = snapshot.currentPath || "/";
-    browserParentPath = snapshot.parentPath || "";
-    browserEntries = snapshot.entries?.map((entry) => ({ ...entry })) || [];
-    browserEntriesByPath = new Map(snapshot.entriesByPath || []);
-    browserSelectedPaths = new Set(snapshot.selectedPaths || []);
-    browserSort = { ...snapshot.sort };
-  };
   const settleUpload = (upload, status, error = "") => {
     if (!upload || upload.settled) {
       return false;
@@ -222,8 +197,9 @@ export function createAttachmentsController({
       busy: browserBusy,
       downloadState: browserDownload?.state,
       currentPath: browserCurrentPath || "/",
-      entries: sortAttachmentEntries(browserEntries, browserSort),
+      entries: browserEntries && sortAttachmentEntries(browserEntries, browserSort),
       selectedPaths: browserSelectedPaths,
+      showEmpty: browserFeedback.tone !== "error",
       scrollToTop,
       sort: browserSort,
     });
@@ -247,19 +223,13 @@ export function createAttachmentsController({
   const closeBrowser = ({ focus = true } = {}) => {
     clearFocusTimer();
     cancelBrowserDownload();
-    // Persist the last usable state before clearing the transient browser
-    // session. This also covers closing the dialog immediately after a sort
-    // change, before another directory request completes.
-    persistBrowserMemory();
     browserOpen = false;
     browserTargetName = "";
     browserRequestGeneration += 1;
     browserMemoryScope = "";
-    browserRestorePending = false;
-    browserRestoreFallback = null;
     browserCurrentPath = "";
     browserParentPath = "";
-    browserEntries = [];
+    browserEntries = null;
     browserEntriesByPath = new Map();
     browserSelectedPaths = new Set();
     browserSort = { ...attachmentBrowserDefaultSort };
@@ -299,7 +269,7 @@ export function createAttachmentsController({
   const openDialog = () => showDialog("files");
 
   const loadBrowserPath = async (path = browserCurrentPath, options = {}) => measureTask("attachment list refresh", async () => {
-    if (disposed) {
+    if (disposed || !browserOpen) {
       return [];
     }
     const context = currentContext();
@@ -308,87 +278,42 @@ export function createAttachmentsController({
       return [];
     }
     const targetName = context.targetName;
-    const restoring = options?.restoring === true;
-    const restoreSort = options?.sort ? { ...options.sort } : null;
+    const scrollToTop = options?.scrollToTop !== false;
     const generation = ++browserRequestGeneration;
     cancelBrowserDownload();
     browserBusy = true;
     setBrowserFeedback("");
-    // A path load always starts from the top. Callers may explicitly opt out
-    // for an unusual refresh animation, but ordinary navigation/opening must
-    // never leave the previous directory's scroll offset visible.
-    renderBrowser({ scrollToTop: options?.scrollToTop !== false });
+    renderBrowser({ scrollToTop });
     try {
       const payload = await api.list({ targetName, path });
       if (!browserRequestIsCurrent(generation, targetName)) {
-        return browserEntries.map((entry) => ({ ...entry }));
+        return (browserEntries || []).map((entry) => ({ ...entry }));
       }
       const resolvedPath = normalizeAttachmentBrowserPath(payload?.path || path || "/");
       const resolvedParentPath = String(payload?.parent || "").trim();
-      const resolvedMemoryScope = resolveBrowserMemoryScope(payload, resolvedPath, resolvedParentPath);
-      const initialLoad = !restoring && browserRestorePending;
       browserCurrentPath = resolvedPath;
       browserParentPath = resolvedParentPath;
       browserSelectedPaths = new Set();
-      browserSort = restoreSort || { ...browserSort };
       browserEntries = normalizeAttachmentEntries(payload?.entries);
       browserEntriesByPath = new Map(browserEntries.map((entry) => [entry.path, entry]));
       // Establish the project partition from the first listing and keep it
       // stable while navigating. In a non-Git tree the server's fallback is
       // the initial path's parent; recomputing it for every child directory
       // would otherwise create a different storage bucket on each visit.
-      if (initialLoad || !browserMemoryScope) {
-        browserMemoryScope = resolvedMemoryScope;
-      }
-      setBrowserFeedback("");
-      if (!restoring && browserRestorePending) {
-        browserRestorePending = false;
-        const remembered = readBrowserMemory(browserMemoryScope);
-        browserRestoreFallback = browserListingSnapshot();
-        if (remembered && remembered.path !== resolvedPath) {
-          // Keep the freshly loaded directory as a safe fallback if the
-          // remembered path has been removed or is no longer accessible, but
-          // retain the user's remembered sort choice.
-          browserRestoreFallback.sort = { ...remembered.sort };
-          browserSort = { ...remembered.sort };
-          return loadBrowserPath(remembered.path, {
-            restoring: true,
-            scrollToTop: true,
-            sort: remembered.sort,
-          });
-        }
-        if (remembered) {
-          browserSort = { ...remembered.sort };
-        }
-        browserRestoreFallback = null;
-        persistBrowserMemory();
-      }
-      if (restoring) {
-        browserRestoreFallback = null;
-        persistBrowserMemory();
-      }
-      if (!browserRestorePending) {
-        persistBrowserMemory();
+      if (!browserMemoryScope) {
+        browserMemoryScope = resolveBrowserMemoryScope(payload, resolvedPath, resolvedParentPath);
+        browserSort = readBrowserSort(browserMemoryScope) || browserSort;
       }
       return browserEntries.map((entry) => ({ ...entry }));
     } catch (error) {
       if (browserRequestIsCurrent(generation, targetName)) {
-        if (restoring && browserRestoreFallback) {
-          applyBrowserListingSnapshot(browserRestoreFallback);
-          browserRestoreFallback = null;
-          browserRestorePending = false;
-          setBrowserFeedback("");
-          renderBrowser({ scrollToTop: true });
-          persistBrowserMemory();
-        } else {
-          setBrowserFeedback(error?.message || "文件列表读取失败。", "error");
-        }
+        setBrowserFeedback(error?.message || "文件列表读取失败。", "error");
       }
-      return browserEntries.map((entry) => ({ ...entry }));
+      return (browserEntries || []).map((entry) => ({ ...entry }));
     } finally {
       if (browserRequestIsCurrent(generation, targetName)) {
         browserBusy = false;
-        renderBrowser({ scrollToTop: true });
+        renderBrowser({ scrollToTop });
       }
     }
   });
@@ -398,28 +323,25 @@ export function createAttachmentsController({
       return false;
     }
     const context = currentContext();
+    if (!context.targetName) {
+      showToast("没有可用的当前终端。");
+      return false;
+    }
     closeDialog({ focus: false });
     prepareOverlayOpen();
     browserOpen = true;
     browserTargetName = context.targetName;
-    browserCurrentPath = context.isClient ? "/" : context.cwd || "/";
+    browserCurrentPath = context.cwd.startsWith("/") ? normalizeAttachmentBrowserPath(context.cwd) : "/";
     browserParentPath = "";
-    browserEntries = [];
+    browserEntries = null;
     browserEntriesByPath = new Map();
     browserSelectedPaths = new Set();
     browserSort = { ...attachmentBrowserDefaultSort };
-    browserMemoryScope = attachmentBrowserMemoryRoot({
-      path: browserCurrentPath,
-      projectRoot: context.projectRoot,
-    });
-    browserRestorePending = true;
-    browserRestoreFallback = null;
-    browserBusy = false;
+    browserMemoryScope = "";
     browserFeedback = { message: "", tone: "info" };
     browserEdgeSwipe = null;
-    view.openBrowser?.();
-    renderBrowser({ scrollToTop: true });
     loadBrowserPath(browserCurrentPath);
+    view.openBrowser?.();
     scheduleFocus(() => view.focusBrowserBack?.());
     return true;
   };
@@ -1020,12 +942,12 @@ export function createAttachmentsController({
       },
       onSort: (event) => {
         const key = view.resolveSortKey?.(event);
-        if (!key) {
+        if (!key || browserBusy) {
           return;
         }
         browserSort = cycleAttachmentBrowserSort(browserSort, key);
         renderBrowser();
-        persistBrowserMemory();
+        persistBrowserSort();
       },
       onTouchEnd: resetBrowserEdgeSwipe,
       onTouchMove: handleBrowserTouchMove,
@@ -1041,10 +963,6 @@ export function createAttachmentsController({
       if (disposed) {
         return;
       }
-      // Persist before marking the controller disposed. Page teardown can
-      // happen while the browser is still open, and the last completed list
-      // should remain available after the next LightOS terminal start.
-      persistBrowserMemory();
       disposed = true;
       browserRequestGeneration += 1;
       clipboardReadGeneration += 1;
@@ -1078,7 +996,7 @@ export function createAttachmentsController({
         browser: {
           busy: browserBusy,
           currentPath: browserCurrentPath,
-          entries: browserEntries.map((entry) => ({ ...entry })),
+          entries: (browserEntries || []).map((entry) => ({ ...entry })),
           open: browserOpen,
           parentPath: browserParentPath,
           selectedPaths: [...browserSelectedPaths],

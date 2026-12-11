@@ -4753,11 +4753,34 @@ body.is-tab-overview-dragging {
   text-align: right;
 }
 
+.attachment-browser-loading,
 .attachment-browser-empty {
   padding: 40px 12px;
   color: var(--chrome-text-muted);
   font-size: 13px;
   text-align: center;
+}
+
+.attachment-browser-loading::before {
+  content: "";
+  display: block;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  margin-inline: auto;
+  border: 2px solid var(--panel-border);
+  border-inline-start-color: currentColor;
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .attachment-browser-loading::before {
+    animation: attachment-browser-spin 800ms linear infinite;
+  }
+}
+
+@keyframes attachment-browser-spin {
+  to { transform: rotate(1turn); }
 }
 
 .attachment-browser-actions {

@@ -98,7 +98,7 @@ export function createAttachmentsView({
     }
   };
 
-  const renderSortControls = (sort) => {
+  const renderSortControls = (sort, busy) => {
     const activeLabel = attachmentBrowserSortNames[sort?.key] || "";
     const direction = sort?.direction === "desc" ? "desc" : "asc";
     const activeDirectionLabel = translate(direction === "desc" ? "降序" : "升序");
@@ -108,6 +108,7 @@ export function createAttachmentsView({
       const key = String(button.dataset?.attachmentSortKey || "");
       const active = key === sort?.key;
       const label = translate(attachmentBrowserSortNames[key] || String(button.textContent || "").trim());
+      button.disabled = busy;
       button.classList?.toggle?.("is-active", active);
       button.dataset.sortDirection = active ? direction : "";
       button.setAttribute("aria-pressed", active ? "true" : "false");
@@ -163,23 +164,35 @@ export function createAttachmentsView({
     return item;
   };
 
-  const renderBrowserList = (entries, selectedPaths, modifiedAt) => {
-    if (!elements.browserList || !documentObject) {
+  const renderBrowserList = ({ busy, entries, selectedPaths, showEmpty, modifiedAt }) => {
+    const { browserList } = elements;
+    if (!browserList || !documentObject) {
       return;
     }
-    elements.browserList.textContent = "";
+    browserList.textContent = "";
+    browserList.setAttribute("aria-busy", String(busy));
+    if (busy) {
+      const loading = documentObject.createElement("div");
+      loading.className = "attachment-browser-loading";
+      loading.setAttribute("role", "progressbar");
+      loading.setAttribute("aria-label", translate("正在加载文件"));
+      browserList.appendChild(loading);
+      return;
+    }
     if (!entries?.length) {
-      const empty = documentObject.createElement("div");
-      empty.className = "attachment-browser-empty";
-      empty.textContent = "这个目录没有文件";
-      elements.browserList.appendChild(empty);
+      if (entries && showEmpty) {
+        const empty = documentObject.createElement("div");
+        empty.className = "attachment-browser-empty";
+        empty.textContent = translate("这个目录没有文件");
+        browserList.appendChild(empty);
+      }
       return;
     }
     const fragment = documentObject.createDocumentFragment();
     for (const entry of entries) {
       fragment.appendChild(createBrowserItem(entry, selectedPaths, modifiedAt));
     }
-    elements.browserList.appendChild(fragment);
+    browserList.appendChild(fragment);
   };
 
   const createUploadPanel = (upload, handlers) => {
@@ -339,19 +352,20 @@ export function createAttachmentsView({
       panel?.remove?.();
       uploadPanels.delete(id);
     },
-    renderBrowser({ busy = false, downloadState, currentPath = "/", entries = [], selectedPaths = new Set(), sort = {}, scrollToTop = false } = {}) {
+    renderBrowser({ busy = false, downloadState, currentPath = "/", entries = null, selectedPaths = new Set(),
+      showEmpty = true, sort = {}, scrollToTop = false } = {}) {
       if (elements.browserPath) {
         elements.browserPath.textContent = attachmentBrowserDisplayName(currentPath);
         elements.browserPath.title = normalizeAttachmentBrowserPath(currentPath);
       }
       renderBreadcrumbs(currentPath);
-      renderSortControls(sort);
+      renderSortControls(sort, busy);
       const modifiedAt = typeof now === "function" ? now() : Date.now();
-      renderBrowserList(entries, selectedPaths, modifiedAt);
+      renderBrowserList({ busy, entries, selectedPaths, showEmpty, modifiedAt });
       if (scrollToTop && elements.browserList) {
         // Replacing the list contents does not reliably reset scroll position
         // in every browser/layout. Explicitly reset it after a path is opened
-        // or refreshed so a remembered directory always starts at the top.
+        // or refreshed so each directory always starts at the top.
         elements.browserList.scrollTop = 0;
         elements.browserList.scrollLeft = 0;
       }

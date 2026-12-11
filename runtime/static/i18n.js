@@ -487,6 +487,7 @@ const MESSAGES = {
     "上传成功。": "Upload succeeded.",
     "上传成功，文件路径已就绪。": "Upload succeeded; the file path is ready.",
     "准备上传": "Preparing upload",
+    "正在加载文件": "Loading files",
     "这个目录没有文件": "This directory has no files",
     "升序": "Ascending",
     "降序": "Descending",
