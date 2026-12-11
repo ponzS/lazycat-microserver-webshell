@@ -60,12 +60,12 @@ export function createWorkspaceTargetController({
       updateLocation(normalized, { replace: replaceURL, tabId: "" });
     }
     resetWorkspace();
-    await refreshWorkspaceWithRetry({
+    const result = await refreshWorkspaceWithRetry({
       focus: true,
       instanceName: normalized,
       generation,
     });
-    return true;
+    return result !== false && isCurrentRequest(normalized, generation);
   };
 
   const dispose = () => {

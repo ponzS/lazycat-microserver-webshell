@@ -1344,7 +1344,8 @@ export function startGlobalRuntime() {
       windowObject: window,
       navigatorObject: navigator,
       logInfo: (...args) => console.info(...args),
-      logWarning: (...args) => console.warn(...args),
+      logWarning: (...args) => appendDebugWarning(...args),
+      onError: (error) => showToast(error.message),
     },
   });
   const requestWorkspaceRefresh = (options) => workspaceRefresh.request(options);

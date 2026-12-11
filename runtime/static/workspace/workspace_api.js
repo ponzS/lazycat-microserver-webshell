@@ -69,8 +69,17 @@ export function createWorkspaceAPI({
       }
     }
     const error = new Error(text || fallback);
-    error.retryable = [408, 425, 429, 502, 503, 504].includes(response.status);
+    error.retryable = [408, 425, 429, 500, 502, 503, 504].includes(response.status);
     return error;
+  };
+
+  const requestWorkspace = async (url, options) => {
+    try {
+      return await fetchImpl(url, options);
+    } catch (error) {
+      if (error instanceof TypeError) error.retryable = true;
+      throw error;
+    }
   };
 
   const fetchState = async (name = getActiveName()) => {
@@ -81,7 +90,7 @@ export function createWorkspaceAPI({
     if (disposed) {
       throw new Error("Workspace API is disposed.");
     }
-    const response = await fetchImpl(workspaceURL(requestName), { cache: "no-store" });
+    const response = await requestWorkspace(workspaceURL(requestName), { cache: "no-store" });
     if (!response.ok) {
       throw await responseError(response, `Workspace request failed (${response.status})`, requestName);
     }
@@ -110,13 +119,10 @@ export function createWorkspaceAPI({
     mutationVersion += 1;
     pendingActions.add(mutation);
     try {
-      const response = await fetchImpl(workspaceURL(requestName, size), {
+      const response = await requestWorkspace(workspaceURL(requestName, size), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, cols: size.cols, rows: size.rows, ...payload }),
-      }).catch((error) => {
-        if (error instanceof TypeError) error.retryable = true;
-        throw error;
       });
       if (!response.ok) {
         throw await responseError(response, `Workspace action failed (${response.status})`, requestName);
