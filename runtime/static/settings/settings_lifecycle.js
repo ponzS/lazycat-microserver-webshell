@@ -83,6 +83,7 @@ export function createSettingsLifecycle({
       listen(windowObject, "blur", handlers.onMobileShortcutBlur);
       listen(elements.desktopPresetSelect, "change", handlers.onDesktopPresetChange);
       listen(elements.desktopPresetAddButton, "click", handlers.onDesktopPresetAdd);
+      listen(elements.desktopPresetDeleteButton, "click", handlers.onDesktopPresetDelete);
       listen(elements.desktopShortcutAddButton, "click", handlers.onDesktopShortcutAdd);
       listen(elements.desktopShortcutResetButton, "click", handlers.onDesktopShortcutReset);
       listen(elements.desktopShortcutList, "click", handlers.onDesktopShortcutListClick);

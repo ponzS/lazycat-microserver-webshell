@@ -631,6 +631,7 @@
                   <label for="settingsDesktopPresetSelect">{{ $t('快捷键预设') }}</label>
                   <select class="settings-select" id="settingsDesktopPresetSelect" data-default-label="{{ $t('默认') }}"></select>
                   <button class="settings-desktop-shortcut-edit" id="settingsDesktopPresetAddButton" type="button">{{ $t('添加预设') }}</button>
+                  <button class="settings-text-button danger" id="settingsDesktopPresetDeleteButton" type="button" hidden>{{ $t('删除预设') }}</button>
                 </div>
                 <p class="settings-section-hint">{{ $t('若组合键被系统或浏览器占用，可编辑为其他按键。') }}</p>
                 <div class="settings-desktop-shortcut-list" id="settingsDesktopShortcutList" aria-label="{{ $t('PC快捷键列表') }}"></div>

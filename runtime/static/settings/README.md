@@ -88,4 +88,4 @@ controller 对外提供只读快照/getter、`start()`、`load()`、`open()`、`
 
 手机端输入新增默认关闭的预输入框开关，快照字段为 `mobilePreInputEnabled`，仅保存 `mobile_pre_input_enabled`；复用串行保存、pending overlay、失败回滚和控件禁用。`getMobilePreInputEnabled()` 与 `onMobilePreInputChange` 只提供偏好，不持有草稿或附件，预输入交互由 `terminal/pre_input/` 独立维护。
 
-PC 快捷键提供默认、MacOS、Linux 三个内置预设。新增预设以当前绑定作为起点。当前预设 ID 存在本地浏览器。默认预设仍写入 `desktop_shortcuts`，其他预设通过 `desktop_shortcut_preset` 逐个保存，由 `desktop_shortcut_presets` 回传。切换预设同时更新键盘匹配和快捷键提示。
+PC 快捷键提供默认、MacOS、Linux 三个内置预设。新增预设以当前绑定作为起点。选中自定义预设时可删除，服务器确认后当前浏览器使用默认预设。当前预设 ID 存在本地浏览器。默认预设仍写入 `desktop_shortcuts`，其他预设通过 `desktop_shortcut_preset` 逐个保存，由 `desktop_shortcut_presets` 回传。切换预设同时更新键盘匹配和快捷键提示。

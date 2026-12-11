@@ -1203,11 +1203,24 @@ func validMobileShortcutInputKey(key string) bool {
 	return r >= 0x20 && r != 0x7f
 }
 
+func isCustomDesktopShortcutPresetID(id string) bool {
+	return strings.HasPrefix(id, "custom-") && desktopShortcutIDPattern.MatchString(id)
+}
+
+// DeleteDesktopShortcutPreset removes one custom preset under the settings lock.
+func (s *Settings) DeleteDesktopShortcutPreset(id string) error {
+	if !isCustomDesktopShortcutPresetID(id) {
+		return fmt.Errorf("%w: only custom desktop shortcut presets can be deleted", ErrBadRequest)
+	}
+	delete(s.DesktopShortcutPresets, id)
+	return nil
+}
+
 // UpdateDesktopShortcutPreset applies a change to one preset. The caller
 // must hold the settings lock across reading, updating and writing Settings.
 func (s *Settings) UpdateDesktopShortcutPreset(id string, preset DesktopShortcutPreset) error {
 	builtin := id == "macos" || id == "linux"
-	if !builtin && (!strings.HasPrefix(id, "custom-") || !desktopShortcutIDPattern.MatchString(id)) {
+	if !builtin && !isCustomDesktopShortcutPresetID(id) {
 		return fmt.Errorf("%w: invalid desktop shortcut preset id", ErrBadRequest)
 	}
 	if builtin && preset.Shortcuts == nil {

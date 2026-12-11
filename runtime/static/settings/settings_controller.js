@@ -317,6 +317,11 @@ export function createSettingsController({
   } = {}) => {
     if (disposed) return;
     const normalized = normalizeServerSettings(raw, { defaults: defaultDesktopShortcuts });
+    if (preferredDesktopPresetID.startsWith("custom-") && !pendingFields.has("desktopShortcutPresets")
+      && !Object.hasOwn(normalized.desktopShortcutPresets, preferredDesktopPresetID)) {
+      preferredDesktopPresetID = "default";
+      persistLocal(desktopPresetStorageKey, preferredDesktopPresetID);
+    }
     const next = overlayPendingFields({
       ...snapshot,
       ...normalized,
@@ -482,34 +487,35 @@ export function createSettingsController({
     renderDesktopShortcuts();
   };
 
-  const saveDesktopShortcuts = async (id, shortcuts, { reset = false, name = "" } = {}) => {
+  const mutateDesktopPreset = async (mutation) => {
     if (savingDesktopPreset) return;
     savingDesktopPreset = true;
     view.setSaving?.("desktopShortcuts", true);
-    const bindings = reset ? null : serializeDesktopShortcuts(shortcuts);
     try {
-      if (id === "default") {
-        await enqueueMutation({
-          field: "desktopShortcuts",
-          value: cloneDesktopShortcuts(shortcuts),
-          patch: { desktop_shortcuts: bindings },
-          refreshFonts: false,
-        });
-      } else {
-        await enqueueMutation({
-          field: "desktopShortcutPresets",
-          value: {
-            ...snapshot.desktopShortcutPresets,
-            [id]: { name: name || snapshot.desktopShortcutPresets[id]?.name || "", shortcuts },
-          },
-          patch: { desktop_shortcut_preset: { id, name: name || snapshot.desktopShortcutPresets[id]?.name || "", shortcuts: bindings } },
-          refreshFonts: false,
-        });
-      }
+      await enqueueMutation({ ...mutation, refreshFonts: false });
     } finally {
       savingDesktopPreset = false;
       if (!disposed) renderDesktopShortcuts();
     }
+  };
+
+  const saveDesktopShortcuts = (id, shortcuts, { reset = false, name = "" } = {}) => {
+    const bindings = reset ? null : serializeDesktopShortcuts(shortcuts);
+    if (id === "default") {
+      return mutateDesktopPreset({
+        field: "desktopShortcuts",
+        value: cloneDesktopShortcuts(shortcuts),
+        patch: { desktop_shortcuts: bindings },
+      });
+    }
+    const presetName = name || snapshot.desktopShortcutPresets[id]?.name || "";
+    return mutateDesktopPreset({
+      field: "desktopShortcutPresets",
+      value: { ...snapshot.desktopShortcutPresets, [id]: { name: presetName, shortcuts } },
+      patch: {
+        desktop_shortcut_preset: { id, name: presetName, shortcuts: bindings, require_existing: id.startsWith("custom-") && !name },
+      },
+    });
   };
 
   const setActiveTab = (tabID) => {
@@ -1213,6 +1219,26 @@ export function createSettingsController({
         if (!disposed) selectDesktopPreset(id);
       } catch (error) {
         view.setFeedback?.(error.message || "快捷键预设保存失败。", "error");
+      }
+    },
+    onDesktopPresetDelete: async () => {
+      const id = activeDesktopPresetID();
+      if (!id.startsWith("custom-") || savingDesktopPreset) return;
+      const { name } = snapshot.desktopShortcutPresets[id];
+      if (!await confirmAction(`删除快捷键预设「${name}」？此更改会同步到其他设备。`, {
+        title: "删除预设", okText: "删除", cancelText: "取消", danger: true,
+      })) return;
+      if (disposed || savingDesktopPreset || activeDesktopPresetID() !== id) return;
+      const presets = { ...snapshot.desktopShortcutPresets };
+      delete presets[id];
+      try {
+        await mutateDesktopPreset({
+          field: "desktopShortcutPresets",
+          value: presets,
+          patch: { desktop_shortcut_preset: { id, delete: true } },
+        });
+      } catch (error) {
+        view.setFeedback?.(error.message || "预设删除失败。", "error");
       }
     },
     onDesktopShortcutAdd: () => openDesktopEditor({ index: -1 }),

@@ -114,6 +114,7 @@ export function createSettingsView({
     mobileShortcutsPanel: byID("settingsPanelMobileShortcuts"),
     desktopPresetSelect: byID("settingsDesktopPresetSelect"),
     desktopPresetAddButton: byID("settingsDesktopPresetAddButton"),
+    desktopPresetDeleteButton: byID("settingsDesktopPresetDeleteButton"),
     desktopShortcutsPanel: byID("settingsPanelDesktopShortcuts"),
     feedback: byID("settingsFeedback"),
     tabs: Array.from(documentObject?.querySelectorAll?.("[data-settings-tab]") || []),
@@ -396,7 +397,9 @@ export function createSettingsView({
         return option;
       }));
       setSelectValue(select, activeID);
-      if (elements.desktopShortcutResetButton) elements.desktopShortcutResetButton.hidden = activeID.startsWith("custom-");
+      const custom = activeID.startsWith("custom-");
+      if (elements.desktopPresetDeleteButton) elements.desktopPresetDeleteButton.hidden = !custom;
+      if (elements.desktopShortcutResetButton) elements.desktopShortcutResetButton.hidden = custom;
     },
     renderDesktopShortcuts(shortcuts) {
       if (!elements.desktopShortcutList) return;
@@ -595,7 +598,7 @@ export function createSettingsView({
         mobilePixelScroll: [elements.mobilePixelScrollToggle],
         mobileDoubleTapReminder: [elements.mobileDoubleTapReminderToggle],
         mobileShortcuts: [elements.mobileShortcutAddButton, elements.mobileShortcutResetButton, ...Array.from(elements.mobileShortcutList?.querySelectorAll?.("button") || [])],
-        desktopShortcuts: [elements.desktopPresetSelect, elements.desktopPresetAddButton, elements.desktopShortcutAddButton, elements.desktopShortcutResetButton, ...Array.from(elements.desktopShortcutList?.querySelectorAll?.("button") || [])],
+        desktopShortcuts: [elements.desktopPresetSelect, elements.desktopPresetAddButton, elements.desktopPresetDeleteButton, elements.desktopShortcutAddButton, elements.desktopShortcutResetButton, ...Array.from(elements.desktopShortcutList?.querySelectorAll?.("button") || [])],
       };
       for (const item of map[kind] || []) if (item) item.disabled = saving;
     },

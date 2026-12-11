@@ -13,7 +13,9 @@ import (
 )
 
 type desktopShortcutPresetPatch struct {
-	ID string `json:"id"`
+	ID              string `json:"id"`
+	Delete          bool   `json:"delete"`
+	RequireExisting bool   `json:"require_existing"`
 	fonts.DesktopShortcutPreset
 }
 
@@ -243,7 +245,15 @@ func (s *pluginServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 			}
 			if err == nil && payload.DesktopShortcutPreset != nil {
 				preset := payload.DesktopShortcutPreset
-				err = settings.UpdateDesktopShortcutPreset(preset.ID, preset.DesktopShortcutPreset)
+				_, exists := settings.DesktopShortcutPresets[preset.ID]
+				switch {
+				case preset.Delete:
+					err = settings.DeleteDesktopShortcutPreset(preset.ID)
+				case preset.RequireExisting && !exists:
+					err = os.ErrNotExist
+				default:
+					err = settings.UpdateDesktopShortcutPreset(preset.ID, preset.DesktopShortcutPreset)
+				}
 			}
 			if err == nil {
 				_, err = store.MergeSettings(settings, !updateFont)
