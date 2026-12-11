@@ -58,7 +58,7 @@ export function createWorkspaceRefreshController({
     return { state, requestName, generation, stateRevision, mutationVersion };
   };
 
-  const apply = ({ state, requestName, generation, stateRevision, mutationVersion }, { focus = false } = {}) => {
+  const apply = ({ state, requestName, generation, stateRevision, mutationVersion }, { focus = false, preserveLocalState = false } = {}) => {
     if (disposed || !isCurrentRequest(requestName, generation)) {
       return state;
     }
@@ -67,7 +67,7 @@ export function createWorkspaceRefreshController({
       || getMutationState().pending) return state;
     ensureResponseSelector(state, requestName);
     observeServerRevision(state);
-    applyWorkspaceState(state, { focus, instanceName: requestName, generation });
+    applyWorkspaceState(state, { focus, instanceName: requestName, generation, preserveLocalState });
     markStartupMetric("workspaceAppliedAt");
     appendStartupTrace("workspace 应用完成", `tabs=${getTabCount()}`, {
       dedupeKey: "workspace-applied",
@@ -78,11 +78,12 @@ export function createWorkspaceRefreshController({
 
   const refresh = async ({
     focus = false,
+    preserveLocalState = false,
     instanceName = getActiveName(),
     generation = getActiveGeneration(),
   } = {}) => measureTask("workspace refresh", async () => {
     const result = await request({ instanceName, generation });
-    return apply(result, { focus });
+    return apply(result, { focus, preserveLocalState });
   });
 
   lifecycle = lifecycleFactory({

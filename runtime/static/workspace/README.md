@@ -34,7 +34,7 @@ presentation owner 区分「工作区尚未确认」和「已确认无会话」�
 
 - `index.js`：唯一公开入口。
 - `workspace_api.js`：workspace/activity URL、GET/POST 请求、selector guard、本地 action mutation fence 和当前响应应用边界。
-- `persistence_controller.js`：启动恢复、URL、last/restart tab、活动 tab 持久化队列与导航 suppression。
+- `persistence_controller.js`：启动恢复、URL、last/restart tab、会话与窗格选择的持久化队列与导航 suppression。连续切换时保存最新选择，临时网络失败时有限重试。
 - `presentation_controller.js`：tab 自动标题、页面/移动标题、通知标记、空工作区和 cursor blink 的唯一 UI 状态 owner。
 - `refresh_controller.js`：workspace request/apply、恢复性能指标、直接刷新与 retry 命令协调，以及无额外 timer 的成员同步请求合并。
 - `refresh_lifecycle.js`：指数退避、jitter、retry context/timer/in-flight、在线恢复和销毁。

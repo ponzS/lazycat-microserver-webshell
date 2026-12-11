@@ -121,6 +121,9 @@ export function createDesktopWorkspaceController({
       }
       scheduleRender();
       return true;
+    } catch (error) {
+      if (disposed || navigation !== transaction || selector !== getActiveName()) return false;
+      throw error;
     } finally {
       if (pendingSelection === transaction) {
         pendingSelection = 0;

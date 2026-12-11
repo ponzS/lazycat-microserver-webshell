@@ -68,7 +68,9 @@ export function createWorkspaceAPI({
         // Non-JSON 409 responses retain the ordinary workspace error path.
       }
     }
-    return new Error(text || fallback);
+    const error = new Error(text || fallback);
+    error.retryable = [408, 425, 429, 502, 503, 504].includes(response.status);
+    return error;
   };
 
   const fetchState = async (name = getActiveName()) => {
@@ -112,6 +114,9 @@ export function createWorkspaceAPI({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, cols: size.cols, rows: size.rows, ...payload }),
+      }).catch((error) => {
+        if (error instanceof TypeError) error.retryable = true;
+        throw error;
       });
       if (!response.ok) {
         throw await responseError(response, `Workspace action failed (${response.status})`, requestName);

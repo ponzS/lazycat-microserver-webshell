@@ -150,7 +150,9 @@ export function createWorkspaceTabActivationController({
             interactionSession: null,
           });
           if (shouldPersistActiveTab) {
-            Promise.resolve(persistActiveTab(tab.id)).catch((error) => showToast(error.message));
+            Promise.resolve(persistActiveTab(tab.id)).catch((error) => {
+              if (activationIsCurrent()) showToast(error.message);
+            });
           }
         }),
       ]);

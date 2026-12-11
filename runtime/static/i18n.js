@@ -797,6 +797,7 @@ const MESSAGES = {
     "统一终端协议错误": "Unified terminal protocol error",
     "物理通道预连接未完成，等待终端正常接入": "Physical channel preconnection incomplete; waiting for normal terminal connection",
     "分屏调整失败": "Could not resize the split panes",
+    "未能确认分屏是否创建，请查看当前布局。": "Could not confirm whether the split was created. Check the current layout.",
     "workspace 响应完成": "Workspace response completed",
     "workspace 应用完成": "Workspace applied",
     "终端事件 {type}": "Terminal event {type}",

@@ -451,10 +451,11 @@ export function startGlobalRuntime() {
     getActiveName,
     getActiveTabId,
     getActiveGeneration,
-    hasTab: (tabId) => tabs.has(tabId),
+    getTabById: (tabId) => tabs.get(tabId),
     isCurrentRequest: (name, generation) => isCurrentInstanceRequest(name, generation),
     getRecentTabIds: () => workspaceTabNavigation?.getRecentTabIds() || [],
     postWorkspaceAction: (action, payload, options) => postWorkspaceAction(action, payload, options),
+    logWarning: (...args) => appendDebugWarning(...args),
     updateWorkspaceLocation: (state) => terminalOverview?.updateWorkspaceLocation(state),
   });
   const updateLocationName = (name, options) => workspacePersistence.updateLocationName(name, options);
@@ -464,7 +465,7 @@ export function startGlobalRuntime() {
   const readRestartTabForName = (name) => workspacePersistence.readRestartTabForName(name);
   const clearRestartTabForReload = () => workspacePersistence.clearRestartTabForReload();
   const rememberRestartTabForReload = (name, tabId) => workspacePersistence.rememberRestartTabForReload(name, tabId);
-  const persistActiveWorkspaceTab = (tabId) => workspacePersistence.persistActiveWorkspaceTab(tabId);
+  const persistActiveWorkspaceSelection = (tabId, paneId) => workspacePersistence.persistActiveWorkspaceSelection(tabId, paneId);
 
   const terminalOptions = (overrides = {}) => ({
     ...terminalOptionsBase,
@@ -1616,7 +1617,7 @@ export function startGlobalRuntime() {
     connectPendingSession: (session) => terminalTransportRuntime?.connectPendingSession(session),
     checkSessionHealth: (session, options) => terminalSessionConnection?.checkHealth(session, options),
     syncConnectionDemands: (options) => terminalTransportRuntime?.syncConnectionDemands(options),
-    postWorkspaceAction: (action, payload, options) => postWorkspaceAction(action, payload, options),
+    persistActivePane: persistActiveWorkspaceSelection,
     showToast: (message) => showToast(message),
     lifecycleOptions: { windowObject: window },
   });
@@ -2302,6 +2303,8 @@ export function startGlobalRuntime() {
     refreshAndConfirmClose: (panes, message) => workspaceActivity.refreshAndConfirmClose(panes, message),
     targetPanesFromTab: (tab) => workspaceActivity.targetPanesFromTab(tab),
     postWorkspaceAction: (action, payload) => postWorkspaceAction(action, payload),
+    refreshWorkspace,
+    translate: (message) => globalThis.$t?.(message) || message,
     promptRename: (title, value) => promptDialog(desktopWorkspace?.isActive() ? "重命名会话" : title, value),
     commitTabRename: (tabId, label, options) => workspaceTabLabels?.commitTabRename(tabId, label, options),
     showToast: (message) => showToast(message),
@@ -2353,7 +2356,7 @@ export function startGlobalRuntime() {
     scheduleOverviewRender: scheduleWorkspaceNavigationRender,
     scheduleVisibleTabResize: (tab, options) => terminalResize.scheduleVisibleTab(tab, options),
     syncConnectionDemands: (options) => terminalTransportRuntime?.syncConnectionDemands(options),
-    persistActiveTab: (tabId) => persistActiveWorkspaceTab(tabId),
+    persistActiveTab: persistActiveWorkspaceSelection,
     showToast: (message) => showToast(message),
   });
   const setActiveTab = (tabId, options) => {
