@@ -6,13 +6,27 @@ import (
 	"strings"
 )
 
-func (w *terminalWorkspace) applyAction(request WorkspaceActionRequest) error {
+func (w *terminalWorkspace) applyAction(request WorkspaceActionRequest) (WorkspaceState, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
+	if request.WorkspaceGeneration != "" && request.WorkspaceGeneration != w.workspaceGeneration {
+		return WorkspaceState{}, errors.New("workspace generation changed")
+	}
+	if err := w.applyActionLocked(request); err != nil {
+		return WorkspaceState{}, err
+	}
+	state := w.snapshotLocked()
+	if request.Action == "create_tab" {
+		state.CreatedTabID = state.ActiveTabID
+	}
+	return state, nil
+}
+
+func (w *terminalWorkspace) applyActionLocked(request WorkspaceActionRequest) error {
 	switch request.Action {
 	case "create_tab":
-		return w.createTabLocked(request.TabID, request.PaneID, NormalizeCols(request.Cols), NormalizeRows(request.Rows))
+		return w.createTabLocked(request.TabID, request.PaneID, request.Label, NormalizeCols(request.Cols), NormalizeRows(request.Rows))
 	case "rename_tab":
 		return w.renameTabLocked(request.TabID, request.Label)
 	case "close_tab":
@@ -44,20 +58,25 @@ func (w *terminalWorkspace) applyAction(request WorkspaceActionRequest) error {
 	}
 }
 
-func (w *terminalWorkspace) createTabLocked(sourceTabID, sourcePaneID string, cols, rows int) error {
+func (w *terminalWorkspace) createTabLocked(sourceTabID, sourcePaneID, customLabel string, cols, rows int) error {
 	initialCWD := w.resolveSourcePaneCWDLocked(sourceTabID, sourcePaneID)
 	pane, err := w.newPaneLocked(cols, rows, initialCWD)
 	if err != nil {
 		return err
 	}
 	tabID := w.nextTabIDStringLocked()
-	label := displayPathLabel(initialCWD)
+	label := strings.TrimSpace(customLabel)
+	hasCustomLabel := label != ""
+	if label == "" {
+		label = displayPathLabel(initialCWD)
+	}
 	if label == "" {
 		label = fmt.Sprintf("Shell %d", w.nextTabID-1)
 	}
 	tab := &terminalTab{
 		ID:           tabID,
 		Label:        label,
+		CustomLabel:  hasCustomLabel,
 		ActivePaneID: pane.id,
 		Layout:       &layoutNode{Type: "leaf", PaneID: pane.id},
 		PaneIDs:      []string{pane.id},

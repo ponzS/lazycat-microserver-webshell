@@ -27,6 +27,8 @@ v35 显式兼容 v34/v33/v32/v31/v30/v29/v28/v27 及原容器兼容版本，版�
 
 版本是否最新、是否可 attach、是否支持工作区恢复、是否可导入内存快照是不同判断：v27/v28/v29/v30/v31/v32/v33/v34 继续提供标签排序和工作区恢复，v26/v27/v28/v29/v30/v31/v32/v33/v34/v35 使用同一快照 WASM；更早的兼容 agent 沿用字节回放。以后升级不能只修改版本常量而漏掉这些能力边界。
 
+v70 的工作区动作可要求指定的 `workspace_generation`，创建会话可携带 `label`，并从同一次动作响应取得 `created_tab_id`。浏览器和 LightOS MCP 都使用现有的工作区和 Unified WebSocket 入口。v69 沿用已有 attach、工作区恢复和快照支持。
+
 ## 验证
 
 根目录执行 `go build .`、`go vet ./...`、`npm run build`。既有 `lzc-build.yml` 和 lightos-admin 的 `lightos-build.sh` 继续使用同一构建入口及内嵌校验。

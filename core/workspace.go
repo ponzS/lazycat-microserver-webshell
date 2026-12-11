@@ -67,6 +67,10 @@ func formatTerminalResizeEpoch(epoch uint64) string {
 func (w *terminalWorkspace) snapshot() WorkspaceState {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	return w.snapshotLocked()
+}
+
+func (w *terminalWorkspace) snapshotLocked() WorkspaceState {
 	w.refreshAutoTabLabelsLocked()
 	w.pruneRecentTabsLocked()
 
@@ -291,12 +295,6 @@ func (w *terminalWorkspace) paneForAttach(paneID string, syncRequest HistorySync
 		}
 	}
 	return nil, identity, errors.New("pane tab not found")
-}
-
-func (w *terminalWorkspace) setHistoryLimitBytes(limit int) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.setHistoryLimitBytesLocked(limit)
 }
 
 func (w *terminalWorkspace) setHistoryLimitBytesLocked(limit int) {

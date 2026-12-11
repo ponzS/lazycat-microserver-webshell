@@ -104,3 +104,5 @@ Agent v67 accompanies the instance display-name metadata in the provider list. I
 Agent v68 accompanies the provider-side Web keyboard presets. Terminal frames and snapshots retain the v67 format. Moving an existing pane into a session is supported by v66, v67, and v68.
 
 Agent v69 accompanies the provider-side Android WebShell diagnostic downloads. Terminal frames and snapshots retain the v68 format, and v68 agents remain compatible.
+
+Agent v70 returns the workspace snapshot under the same lock as each public action. `create_tab` accepts a custom label, and actions can require an exact workspace generation. The terminal frame and snapshot formats are unchanged.

@@ -58,6 +58,7 @@ type WorkspaceState struct {
 	AgentCapabilities   []string   `json:"agent_capabilities,omitempty"`
 	WorkspaceGeneration string     `json:"workspace_generation,omitempty"`
 	ActiveTabID         string     `json:"active_tab_id"`
+	CreatedTabID        string     `json:"created_tab_id,omitempty"`
 	RecentTabIDs        []string   `json:"recent_tab_ids"`
 	Tabs                []tabState `json:"tabs"`
 }
@@ -96,20 +97,21 @@ type paneSummary struct {
 const MovePaneToExistingTab = "move_pane_to_existing_tab"
 
 type WorkspaceActionRequest struct {
-	Action       string                     `json:"action"`
-	TabID        string                     `json:"tab_id"`
-	TargetTabID  string                     `json:"target_tab_id,omitempty"`
-	BeforeTabID  string                     `json:"before_tab_id,omitempty"`
-	PaneID       string                     `json:"pane_id"`
-	RecentTabIDs []string                   `json:"recent_tab_ids,omitempty"`
-	Direction    string                     `json:"direction"`
-	Label        string                     `json:"label"`
-	Layout       *layoutNode                `json:"layout"`
-	ActivePaneID string                     `json:"active_pane_id"`
-	Cols         int                        `json:"cols"`
-	Rows         int                        `json:"rows"`
-	Position     string                     `json:"position"`
-	Recovery     *WorkspaceRecoveryDocument `json:"recovery,omitempty"`
+	WorkspaceGeneration string                     `json:"workspace_generation,omitempty"`
+	Action              string                     `json:"action"`
+	TabID               string                     `json:"tab_id"`
+	TargetTabID         string                     `json:"target_tab_id,omitempty"`
+	BeforeTabID         string                     `json:"before_tab_id,omitempty"`
+	PaneID              string                     `json:"pane_id"`
+	RecentTabIDs        []string                   `json:"recent_tab_ids,omitempty"`
+	Direction           string                     `json:"direction"`
+	Label               string                     `json:"label"`
+	Layout              *layoutNode                `json:"layout"`
+	ActivePaneID        string                     `json:"active_pane_id"`
+	Cols                int                        `json:"cols"`
+	Rows                int                        `json:"rows"`
+	Position            string                     `json:"position"`
+	Recovery            *WorkspaceRecoveryDocument `json:"recovery,omitempty"`
 }
 
 type WorkspaceActivityState struct {
