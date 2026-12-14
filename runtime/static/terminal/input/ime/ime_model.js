@@ -2,6 +2,14 @@ export const terminalInputSentinel = "\u200b";
 export const terminalInputDeleteBufferLength = 256;
 export const terminalInputDeleteBuffer = terminalInputSentinel.repeat(terminalInputDeleteBufferLength);
 
+// Android selects the range requested by deleteSurroundingText before
+// dispatching beforeinput. A held Backspace selects just one buffer cell.
+export const isTerminalBufferPrefixDelete = (textarea, event) => (
+  event.inputType === "deleteContentBackward" && !event.isComposing
+  && textarea?.selectionStart === 0 && textarea.selectionEnd > 0
+  && terminalInputDeleteBuffer.startsWith(textarea.value)
+);
+
 export const isTerminalCompositionKeyEvent = (event) => Boolean(
   event?.isComposing
   || event?.key === "Process"

@@ -4,6 +4,7 @@ import {
   isAndroidPlatform,
   isBackwardDeleteInputType,
   isForwardDeleteInputType,
+  isTerminalBufferPrefixDelete,
   isTerminalCompositionKeyEvent,
   normalizeTerminalCompositionTextCandidates,
   stripTerminalInputSentinel,
@@ -665,6 +666,33 @@ export function createTerminalIMEController({
     }, nativeDeleteIdleResetMs);
   };
 
+  const sendBackwardDelete = (session, textarea, event) => {
+    const prefix = isTerminalBufferPrefixDelete(textarea, event);
+    const pending = session.pendingDeleteSuffix;
+    session.pendingDeleteSuffix = null;
+    const paired = prefix && pending?.length === textarea.value.length
+      && textarea.selectionEnd === textarea.value.length;
+    if (pending && !paired) sendTextInput(session, "\x7f");
+
+    // With the caret inside the buffer, Android WebView deletes the prefix
+    // and suffix in two consecutive beforeinput/input pairs in the same task.
+    if (prefix && textarea.selectionEnd < textarea.value.length) {
+      const suffix = { length: textarea.value.length - textarea.selectionEnd };
+      session.pendingDeleteSuffix = suffix;
+      lifecycle.timeout(session, () => {
+        if (session.pendingDeleteSuffix !== suffix) return;
+        session.pendingDeleteSuffix = null;
+        sendTextInput(session, "\x7f");
+      });
+      return;
+    }
+    const clearLine = prefix && (paired || textarea.value.length > 1)
+      && !session.busy && /^(?:sh|bash|dash|ash|zsh|fish|ksh|csh|tcsh)$/.test(session.command)
+      && !session.term.wasmTerm?.isAlternateScreen?.();
+    // Move to the end first: Ctrl+U alone leaves the suffix in readline.
+    sendTextInput(session, clearLine ? "\x05\x15" : "\x7f");
+  };
+
   const handleBeforeInput = (session, event) => {
     const type = String(event.inputType || "");
     const nativeBackwardDelete = isBackwardDeleteInputType(type)
@@ -692,7 +720,7 @@ export function createTerminalIMEController({
         setComposing(session, false);
       }
       armNativeDeleteInput(session);
-      sendTextInput(session, "\x7f");
+      sendBackwardDelete(session, textarea, event);
       event.stopImmediatePropagation();
       return;
     }
@@ -824,7 +852,11 @@ export function createTerminalIMEController({
       if (!handledByBeforeInput) {
         sendTextInput(session, "\x7f");
       }
-      armNativeDeleteInput(session);
+      if (textarea.value.length === 0) {
+        endNativeDeleteInput(session);
+      } else {
+        armNativeDeleteInput(session);
+      }
       resetHostViewport(session, { clean: true });
       positionInput(session);
       return;
