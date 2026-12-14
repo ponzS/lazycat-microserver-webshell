@@ -108,7 +108,7 @@ export function createDesktopWorkspaceDirectory({
     onChange();
   };
 
-  const groups = () => getInstances().map((instance) => {
+  const groups = (include = () => true) => getInstances().filter(include).map((instance) => {
     const selector = instanceSelector(instance);
     const record = records.get(selector);
     const active = selector === getActiveName();

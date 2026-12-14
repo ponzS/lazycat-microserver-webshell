@@ -86,6 +86,7 @@ export function createSettingsController({
   onTerminalHorizontalPaddingChange = noop,
   onTerminalScrollbackChange = noop,
   onTerminalLineHeightChange = noop,
+  onHideStoppedInstancesChange = noop,
   onDesktopShortcutsBarChange = noop,
   onRestartWorkspaceRestoreSaved = noop,
   onMobilePreInputChange = noop,
@@ -115,6 +116,7 @@ export function createSettingsController({
     terminalSmoothCursorEnabled: readStoredBoolean(storage, smoothCursorStorageKey, true),
     terminalFontSize: readStoredTerminalFontSize(storage, storagePrefix),
     terminalLineHeightPercent: DEFAULT_TERMINAL_LINE_HEIGHT_PERCENT,
+    hideStoppedInstances: false,
     terminalScrollback: DEFAULT_TERMINAL_SCROLLBACK,
     terminalFontID: "",
     terminalFontFamily: DEFAULT_TERMINAL_FONT_FAMILY,
@@ -262,6 +264,9 @@ export function createSettingsController({
     }
     if (force || next.terminalLineHeightPercent !== previous.terminalLineHeightPercent) {
       onTerminalLineHeightChange(next.terminalLineHeightPercent, previous.terminalLineHeightPercent);
+    }
+    if (next.hideStoppedInstances !== previous.hideStoppedInstances) {
+      onHideStoppedInstancesChange(next.hideStoppedInstances);
     }
     if (force || forceFontRefresh || next.terminalFontFamily !== previous.terminalFontFamily) {
       onTerminalFontFamilyChange(next.terminalFontFamily, previous.terminalFontFamily);
@@ -1046,6 +1051,9 @@ export function createSettingsController({
         if (saved) view.setFeedback?.("滚动历史已恢复默认，刷新或新建终端后生效。", "success");
       });
     },
+    onHideStoppedInstancesChange: () => saveToggle(
+      "hideStoppedInstances", "hide_stopped_instances", "hideStoppedInstances", "设备显示设置保存失败。",
+    ),
     onDesktopMouseClipboardChange: () => saveToggle(
       "desktopMouseClipboardEnabled", "desktop_mouse_clipboard_enabled", "desktopMouseClipboard", "鼠标复制粘贴设置保存失败。",
     ),
@@ -1342,6 +1350,7 @@ export function createSettingsController({
       if (value !== snapshot.terminalScrollback) saveScrollbackFromInput({ keepalive: true, showFeedback: false });
     },
     getDesktopMouseClipboardEnabled: () => snapshot.desktopMouseClipboardEnabled,
+    getHideStoppedInstances: () => snapshot.hideStoppedInstances,
     getDesktopShortcutsBarEnabled: () => snapshot.desktopShortcutsBarEnabled,
     getDesktopShortcutHint(action) {
       const shortcut = currentDesktopShortcuts().find((item) => item.action === action);

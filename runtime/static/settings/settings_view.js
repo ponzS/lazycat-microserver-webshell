@@ -60,6 +60,7 @@ export function createSettingsView({
     smoothCursorToggle: byID("settingsSmoothCursorToggle"),
     lineHeightInput: byID("settingsLineHeightInput"),
     lineHeightResetButton: byID("settingsLineHeightResetButton"),
+    hideStoppedInstancesToggle: byID("settingsHideStoppedInstancesToggle"),
     scrollbackInput: byID("settingsScrollbackInput"),
     scrollbackResetButton: byID("settingsScrollbackResetButton"),
     mobileRemoteDesktopToggle: byID("settingsMobileRemoteDesktopToggle"),
@@ -590,6 +591,7 @@ export function createSettingsView({
       const map = {
         cursorStyle: [elements.cursorStyleSelect],
         lineHeight: [elements.lineHeightResetButton],
+        hideStoppedInstances: [elements.hideStoppedInstancesToggle],
         scrollback: [elements.scrollbackResetButton],
         desktopMouseClipboard: [elements.desktopMouseClipboardToggle],
         desktopShortcutsBar: [elements.desktopShortcutsBarToggle],
@@ -674,6 +676,7 @@ export function createSettingsView({
     },
     syncToggles(snapshot, { debugMode = false } = {}) {
       if (elements.smoothCursorToggle) elements.smoothCursorToggle.checked = snapshot.terminalSmoothCursorEnabled;
+      if (elements.hideStoppedInstancesToggle) elements.hideStoppedInstancesToggle.checked = snapshot.hideStoppedInstances;
       if (elements.legacyPCLayoutToggle) {
         elements.legacyPCLayoutToggle.checked = snapshot.legacyPCLayoutEnabled;
         elements.legacyPCLayoutToggle.disabled = !debugMode;
@@ -694,6 +697,7 @@ export function createSettingsView({
     toggleValue(name) {
       const map = {
         smoothCursor: elements.smoothCursorToggle,
+        hideStoppedInstances: elements.hideStoppedInstancesToggle,
         mobileRemoteDesktop: elements.mobileRemoteDesktopToggle,
         forcePCMode: elements.forcePCModeToggle,
         legacyPCLayout: elements.legacyPCLayoutToggle,

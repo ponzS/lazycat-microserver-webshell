@@ -51,6 +51,7 @@ type State struct {
 	TerminalSymbolFont             *SymbolDescriptor                `json:"terminal_symbol_font,omitempty"`
 	TerminalScrollback             int                              `json:"terminal_scrollback"`
 	TerminalLineHeightPercent      int                              `json:"terminal_line_height_percent"`
+	HideStoppedInstances           bool                             `json:"hide_stopped_instances"`
 	DesktopMouseClipboardEnabled   bool                             `json:"desktop_mouse_clipboard_enabled"`
 	DesktopShortcutsBarEnabled     bool                             `json:"desktop_shortcuts_bar_enabled"`
 	RestartWorkspaceRestoreEnabled bool                             `json:"restart_workspace_restore_enabled"`
@@ -69,6 +70,7 @@ type Settings struct {
 	TerminalFontSystemDefault      bool                             `json:"terminal_font_system_default,omitempty"`
 	TerminalScrollback             int                              `json:"terminal_scrollback"`
 	TerminalLineHeightPercent      int                              `json:"terminal_line_height_percent"`
+	HideStoppedInstancesByAccount  map[string]bool                  `json:"hide_stopped_instances_by_account,omitempty"`
 	DesktopMouseClipboardEnabled   *bool                            `json:"desktop_mouse_clipboard_enabled,omitempty"`
 	DesktopShortcutsBarEnabled     *bool                            `json:"desktop_shortcuts_bar_enabled,omitempty"`
 	RestartWorkspaceRestoreEnabled *bool                            `json:"restart_workspace_restore_enabled,omitempty"`
@@ -367,7 +369,18 @@ func ValidID(id string) bool {
 	return idPattern.MatchString(id)
 }
 
-func (s Store) State() (State, error) {
+func (s *Settings) SetHideStoppedInstances(accountID string, hide bool) {
+	if !hide {
+		delete(s.HideStoppedInstancesByAccount, accountID)
+		return
+	}
+	if s.HideStoppedInstancesByAccount == nil {
+		s.HideStoppedInstancesByAccount = make(map[string]bool)
+	}
+	s.HideStoppedInstancesByAccount[accountID] = true
+}
+
+func (s Store) State(accountID string) (State, error) {
 	fonts, err := s.List()
 	if err != nil {
 		return State{}, err
@@ -390,6 +403,7 @@ func (s Store) State() (State, error) {
 		TerminalSymbolFont:             symbolFont,
 		TerminalScrollback:             settings.TerminalScrollback,
 		TerminalLineHeightPercent:      settings.TerminalLineHeightPercent,
+		HideStoppedInstances:           settings.HideStoppedInstancesByAccount[accountID],
 		DesktopMouseClipboardEnabled:   desktopMouseClipboardEnabled(settings),
 		DesktopShortcutsBarEnabled:     desktopShortcutsBarEnabled(settings),
 		RestartWorkspaceRestoreEnabled: restartWorkspaceRestoreEnabled(settings),

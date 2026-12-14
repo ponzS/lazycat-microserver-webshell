@@ -25,6 +25,7 @@ type settingsPatch struct {
 	TerminalCursorStyle            optionalString              `json:"terminal_cursor_style"`
 	TerminalScrollback             optionalInt                 `json:"terminal_scrollback"`
 	TerminalLineHeightPercent      optionalInt                 `json:"terminal_line_height_percent"`
+	HideStoppedInstances           optionalBool                `json:"hide_stopped_instances"`
 	DesktopMouseClipboardEnabled   optionalBool                `json:"desktop_mouse_clipboard_enabled"`
 	DesktopShortcutsBarEnabled     optionalBool                `json:"desktop_shortcuts_bar_enabled"`
 	RestartWorkspaceRestoreEnabled optionalBool                `json:"restart_workspace_restore_enabled"`
@@ -147,10 +148,11 @@ func (s *pluginServer) currentTerminalRuntimeSettings() (int, string) {
 
 func (s *pluginServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 	store := s.fontStore()
+	accountID := currentRequestAccountID(r)
 	switch r.Method {
 	case http.MethodGet:
 		s.settingsMu.Lock()
-		state, err := store.State()
+		state, err := store.State(accountID)
 		s.settingsMu.Unlock()
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -187,6 +189,11 @@ func (s *pluginServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		updateVisibility := payload.HideStoppedInstances.Set && !payload.HideStoppedInstances.Null
+		if updateVisibility && accountID == "" {
+			http.Error(w, "account id is required", http.StatusUnauthorized)
+			return
+		}
 		s.settingsMu.Lock()
 		settings, err := store.ReadSettings()
 		updateFont := payload.TerminalFontID.Set && !payload.TerminalFontID.Null
@@ -203,6 +210,9 @@ func (s *pluginServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 			}
 			if payload.TerminalLineHeightPercent.Set && !payload.TerminalLineHeightPercent.Null {
 				settings.TerminalLineHeightPercent = payload.TerminalLineHeightPercent.Value
+			}
+			if updateVisibility {
+				settings.SetHideStoppedInstances(accountID, payload.HideStoppedInstances.Value)
 			}
 			if payload.DesktopMouseClipboardEnabled.Set && !payload.DesktopMouseClipboardEnabled.Null {
 				settings.DesktopMouseClipboardEnabled = &payload.DesktopMouseClipboardEnabled.Value
@@ -261,7 +271,7 @@ func (s *pluginServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		var state fonts.State
 		if err == nil {
-			state, err = store.State()
+			state, err = store.State(accountID)
 		}
 		s.settingsMu.Unlock()
 		if err != nil {
@@ -319,7 +329,7 @@ func (s *pluginServer) handleSettingsFonts(w http.ResponseWriter, r *http.Reques
 	err := store.SaveSelection(selectedFontID)
 	var state fonts.State
 	if err == nil {
-		state, err = store.State()
+		state, err = store.State(currentRequestAccountID(r))
 	}
 	s.settingsMu.Unlock()
 	if err != nil {

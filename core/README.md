@@ -110,3 +110,5 @@ Agent v70 returns the workspace snapshot under the same lock as each public acti
 Agent v71 accompanies provider-side shortcut preset deletion and retains the v70 terminal frame and snapshot formats.
 
 Agent v72 accompanies provider-side WebShell download progress and retains the v71 terminal frame and snapshot formats.
+
+Agent v73 accompanies the per-account preference to hide powered-off devices. Terminal frames and snapshots retain the v72 formats.

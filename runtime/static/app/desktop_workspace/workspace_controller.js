@@ -14,6 +14,7 @@ export function createDesktopWorkspaceController({
   isEmbedMode = false,
   isLegacyLayout = () => false,
   getInstances = () => [],
+  isInstanceListed = () => true,
   loadInstances = async () => {},
   getActiveName = () => "",
   getActiveGeneration = () => 0,
@@ -53,7 +54,7 @@ export function createDesktopWorkspaceController({
     const ranks = new Map(ids.map((id, index) => [id, index]));
     return [...items].sort((left, right) => (ranks.get(key(left)) ?? ids.length) - (ranks.get(key(right)) ?? ids.length));
   };
-  const groups = () => ordered(directory.groups(), instanceOrder.getSelectors(), (group) => group.selector).map((group) => ({
+  const groups = () => ordered(directory.groups(isInstanceListed), instanceOrder.getSelectors(), (group) => group.selector).map((group) => ({
     ...group,
     tabs: pendingSessionOrders.has(group.selector)
       ? ordered(group.tabs, pendingSessionOrders.get(group.selector), (tab) => tab.id) : group.tabs,
@@ -335,7 +336,7 @@ export function createDesktopWorkspaceController({
     acceptState(state, selector = state?.selector) {
       directory.accept(selector, state, { active: true });
     },
-    refresh: () => Promise.all([directory.refresh(), instanceOrder.refresh()]),
+    refresh: () => directory.refresh({ reloadInstances: true }),
     handleInstancesChange() {
       scheduleRender();
       directory.refresh();
@@ -343,7 +344,6 @@ export function createDesktopWorkspaceController({
     handleOverviewVisibility(open) {
       if (!open && active) directory.syncActiveNotifications();
       directory.sync();
-      if (open && !isEmbedMode) instanceOrder.refresh();
       if (open && active) overviewView.animateEntrance();
     },
     renderOverview(overview, paneSource) {

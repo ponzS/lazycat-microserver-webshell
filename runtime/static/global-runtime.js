@@ -616,6 +616,7 @@ export function startGlobalRuntime() {
       workspacePersistence.rollbackHomeNavigation();
     },
     getMobileRemoteDesktopEnabled: () => settings?.getMobileRemoteDesktopEnabled() === true,
+    getHideStoppedInstances: () => settings?.getHideStoppedInstances() === true,
     showToast: (message) => showToast(message),
   });
   const appearance = createAppearanceController({
@@ -743,6 +744,10 @@ export function startGlobalRuntime() {
       terminalMetrics?.applyScrollbackChange(previousScrollback, nextScrollback)
     ),
     onTerminalLineHeightChange: (value, previousValue) => terminalMetrics?.applyLineHeight(value, previousValue),
+    onHideStoppedInstancesChange: () => {
+      instances.handleVisibilityChange();
+      desktopWorkspace?.scheduleRender();
+    },
     onDesktopShortcutsBarChange: () => terminalResize?.resizeActiveTabForCurrentDevice(),
     onRestartWorkspaceRestoreSaved: (enabled) => {
       if (enabled) {
@@ -1478,6 +1483,7 @@ export function startGlobalRuntime() {
     isEmbedMode,
     isLegacyLayout: () => isDebugModeEnabled() && settings?.getLegacyPCLayoutEnabled() === true,
     getInstances: () => instances.snapshot().instances,
+    isInstanceListed: instances.isListed,
     loadInstances: () => instances.load(),
     getActiveName,
     getActiveGeneration,

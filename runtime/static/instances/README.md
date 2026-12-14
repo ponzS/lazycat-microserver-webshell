@@ -25,6 +25,7 @@ Controller 的主要公开 API：
 - `openSwitcher()` / `closeSwitcher()` / `isSwitcherOpen()`：管理切换器。
 - `switchTo()`：向外部发出实例切换命令，不直接修改工作区或终端。
 - `handleActiveTargetChange()`：外部活动 selector 变化后同步只读选中态。
+- `isListed(item)`：切换器、分组总览和侧栏共用的显示规则。开启「隐藏已关机的设备」后仅过滤 `status === "stopped"`。`handleVisibilityChange()` 重新渲染切换器，保留原始快照、活动目标和默认目标选择规则。
 - `getActiveInstance()` / `getActiveDisplayName()` / `snapshot()`：返回副本或只读快照。
 - `navigateHome()`：加载 Provider 提供的 LightOS 首页地址并执行导航。
 

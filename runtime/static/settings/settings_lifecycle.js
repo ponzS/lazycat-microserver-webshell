@@ -59,6 +59,7 @@ export function createSettingsLifecycle({
       listen(elements.lineHeightInput, "input", handlers.onLineHeightInput);
       listen(elements.lineHeightInput, "change", handlers.onLineHeightChange);
       listen(elements.lineHeightResetButton, "click", handlers.onLineHeightReset);
+      listen(elements.hideStoppedInstancesToggle, "change", handlers.onHideStoppedInstancesChange);
       listen(elements.scrollbackInput, "input", handlers.onScrollbackInput);
       listen(elements.scrollbackInput, "change", handlers.onScrollbackChange);
       listen(elements.scrollbackResetButton, "click", handlers.onScrollbackReset);

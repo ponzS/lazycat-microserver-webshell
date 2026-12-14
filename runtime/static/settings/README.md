@@ -39,6 +39,7 @@ controller 对外提供只读快照/getter、`start()`、`load()`、`open()`、`
 
 ## PATCH 契约
 
+- 「终端设置 → 显示 → 隐藏已关机的设备」按账号保存 `hide_stopped_instances`，默认关闭。开关变化、加载设置和保存失败回滚都会通知实例切换器、分组总览和 PC 侧栏重新渲染。
 - 每次保存只发送被修改的字段，禁止构造完整设置快照覆盖其他字段。
 - `terminal_font_id: ""` 表示系统默认字体。
 - `mobile_shortcuts: null`、`desktop_shortcuts: null` 表示恢复默认。

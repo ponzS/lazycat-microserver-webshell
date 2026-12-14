@@ -47,6 +47,7 @@ export function createInstancesController({
   commitHomeNavigation = () => {},
   rollbackHomeNavigation = () => {},
   getMobileRemoteDesktopEnabled = () => false,
+  getHideStoppedInstances = () => false,
   showToast = () => {},
   consoleObject = globalThis.console,
 } = {}) {
@@ -83,12 +84,15 @@ export function createInstancesController({
     AbortControllerCtor,
   });
 
+  // Keep the complete list for target resolution, ordering and session metadata.
+  const isListed = (item) => item.status !== "stopped" || !getHideStoppedInstances();
+
   const render = () => {
     if (disposed) {
       return;
     }
     view.renderList?.({
-      instances,
+      instances: instances.filter(isListed),
       activeName: String(getActiveName?.() || "").trim(),
     });
   };
@@ -307,6 +311,8 @@ export function createInstancesController({
       return active ? { ...active } : null;
     },
     handleActiveTargetChange: render,
+    handleVisibilityChange: render,
+    isListed,
     isSwitcherOpen: () => view.isSwitcherOpen?.() === true,
     load,
     loadDefaultName,
