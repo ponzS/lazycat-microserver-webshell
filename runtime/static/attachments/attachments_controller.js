@@ -817,7 +817,6 @@ export function createAttachmentsController({
     return true;
   };
 
-  const openPhotoLibrary = () => openFilePicker({ accept: "image/*,video/*", photoLibrary: true });
   const selectFiles = () => shouldChooseUploadSource() ? showDialog("upload") : openFilePicker();
 
   const handleFileInputChange = () => {
@@ -953,9 +952,9 @@ export function createAttachmentsController({
       onImportClipboard: importFromClipboard,
       onOpenBrowser: openBrowser,
       onOpenDialog: openDialog,
-      // Android's photo picker only accepts media. Upload needs the general file picker.
-      onSelectFiles: () => !isAndroid && shouldChooseUploadSource() ? openPhotoLibrary() : openFilePicker(),
-      onChooseUploadLibrary: openPhotoLibrary,
+      // iOS applies the input's accept filter to Files as well as Photos.
+      onSelectFiles: () => openFilePicker(),
+      onChooseUploadLibrary: () => openFilePicker({ accept: "image/*,video/*", photoLibrary: true }),
       onChooseUploadCamera: () => showDialog("camera"),
       // WebKit routes the generic data type straight to Files, where media files are still selectable.
       onChooseUploadBrowse: () => openFilePicker(isIOS ? { accept: "application/octet-stream" } : undefined),
