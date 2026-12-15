@@ -30,7 +30,7 @@ export function createDesktopWorkspaceReorderController({
       kind: "session", element: session, container: session.parentElement,
       selector: session.closest("[data-selector]").dataset.selector, tabId: session.dataset.tabId,
     };
-    if (instance) return { kind: "instance", element: instance, container: list, selector: instance.dataset.selector };
+    if (instance) return { kind: "instance", element: instance, container: instance.parentElement, selector: instance.dataset.selector };
     return null;
   };
   const id = (element, kind) => kind === "session" ? element.dataset.tabId : element.dataset.selector;
