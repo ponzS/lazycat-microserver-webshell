@@ -93,7 +93,7 @@ Agent v59 细化 Linux 前台 Node 工具名称，沿用 v58 的帧、工作区�
 
 Agent v58 启用随包 Ghostty 官方 Kitty Graphics 和 Wuffs PNG 解码。原生与 Web 共用官方图片存储、布局、占位解析和动画；平台仅复制像素并按 RenderState 分层绘制。维护补丁与 ABI 位于 `ghostty-web/patches/ghostty-wasm-graphics.patch`、`ghostty-web/wasm/webshell_images.zig` 和 `webshell_abi.zig`。仅接受 direct 传输，拒绝读取客户端本地文件和共享内存。新建本地/容器 PTY 使用 `TERM_PROGRAM=LightOS-Ghostty`，不修改已有进程环境。
 
-CSI/Kitty 查询由服务端相同核心按输出顺序应答，不依赖已连接的客户端，也不重复接受客户端应答；OSC 7501 和颜色查询保留原入口。图片会话仍按既有合同使用原始历史回放，不新增图形资源 checkpoint 恢复承诺。非图形会话继续使用 `ghostty-snapshot-v1`（GHOSTSNP）。实际 WASM 指纹由分发清单记录，不跨不兼容构建恢复。
+CSI/Kitty 查询由服务端相同核心按输出顺序应答，不依赖已连接的客户端，也不重复接受客户端应答；OSC 7501 和颜色查询保留原入口。v74 起图片和文字会话都可使用 `ghostty-snapshot-v1`（GHOSTSNP）。实际 WASM 指纹由分发清单记录，不跨不兼容构建恢复。
 
 Provider 显式保留 v57–v9 的 attach 和 v57–v27 的工作区恢复；v56/v57 的 GHOSTSNP 协商能力不变。旧核心不自动替换，用户进程不自动重启。终端图片的跨客户端验收合同见 `spec/terminal/inline-images/`；构建检查不代替真实 Codex 会话验收。
 
@@ -112,3 +112,5 @@ Agent v71 accompanies provider-side shortcut preset deletion and retains the v70
 Agent v72 accompanies provider-side WebShell download progress and retains the v71 terminal frame and snapshot formats.
 
 Agent v73 accompanies the per-account preference to hide powered-off devices. Terminal frames and snapshots retain the v72 formats.
+
+Agent v74 在现有 GHOSTSNP 快照中恢复 Kitty 图片、放置位置及未完成的分块传输。解码与实时终端共用 64 MiB 图片预算。原始历史仍按配置行数 × 350 字节裁剪。图片快照无法编码或超过压缩上限时保留原始回放通路。手工验证时，使用 chafa 输出比历史容量大的图片，刷新页面并检查图片、提示符和后续输入。

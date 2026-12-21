@@ -50,4 +50,4 @@ launcher v5、终端 v48 阶段：原 SDK gRPC 注册承载私有 Unix 应用流
 
 物理机网页和 SSH PTY 编译复用 hportal 的 CLI 范围内轻量封装 `gitee.com/linakesi/hportal/misc/cli/pty`，固定到仓库提交对应版本。它只提供底层 PTY 适配，不引入 hportal 网络核心，也不增加 PTY RPC/端口；解析、shell、授权、保留会话、Job/进程回收和热更新仍由本运行时维护。库随运行时重新构建并由 LPK 分发，不要求宿主 daemon 执行 PTY。兼容原终端帧、launcher v5、host_protocol 1、SSH/发布和 WASM；Provider 显式保留 v51 attach/工作区能力。正常构建使用锁定依赖，不依赖本地 go.work 或开发机路径。
 
-Agent v58 接入官方 Ghostty 图片核心与按序查询应答，详见 `core/README.md`。七平台需重新构建，并由 LPK 门禁核对每份清单的 `wasm_sha256` 与当前前端相同。图片会话仍使用既有原始历史回放；非图片会话继续使用 GHOSTSNP。现有 launcher/host 协议不变，兼容旧 Agent 不表示可跨不兼容 WASM 导入状态，也不自动替换用户正在使用的进程。
+Agent v58 接入官方 Ghostty 图片核心与按序查询应答，详见 `core/README.md`。七平台需重新构建，并由 LPK 门禁核对每份清单的 `wasm_sha256` 与当前前端相同。自 v74 起，支持 GHOSTSNP 的连接也通过快照恢复 Kitty 图片。现有 launcher/host 协议不变，兼容旧 Agent 不表示可跨不兼容 WASM 导入状态，也不自动替换用户正在使用的进程。

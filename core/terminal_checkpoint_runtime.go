@@ -61,7 +61,7 @@ type terminalCheckpointEngine struct {
 	capacity               uint32
 	pending                []byte
 	err                    error
-	legacyGraphics         bool // Image sessions retain the existing raw-history replay contract.
+	hasGraphics            bool
 	graphicsResponses      [][]byte
 	resizeObservations     []checkpointResizeObservation
 	skippedResizes         uint64
@@ -161,7 +161,7 @@ func (e *terminalCheckpointEngine) write(data []byte) {
 		}
 	}()
 	if bytes.Contains(input, []byte("\x1b_G")) {
-		e.legacyGraphics = true
+		e.hasGraphics = true
 	}
 	boundary := terminalCheckpointBoundary(input)
 	e.pending = append([]byte(nil), input[boundary:]...)
@@ -289,9 +289,6 @@ func (e *terminalCheckpointEngine) snapshot(cursor uint64) (*terminalMemoryCheck
 	}
 	if e.err != nil {
 		return nil, e.err
-	}
-	if e.legacyGraphics {
-		return nil, nil
 	}
 	if e.module == nil || e.module.IsClosed() {
 		return nil, errors.New("checkpoint terminal is closed")

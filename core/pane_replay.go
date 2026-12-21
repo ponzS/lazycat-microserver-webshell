@@ -30,7 +30,10 @@ func (p *terminalPane) attachClient(syncRequest HistorySyncRequest) (paneHistory
 	// Keep the same raw-history limit and snapshot boundary; no parser rebuild.
 	if !history.checkpointFallback && syncRequest.CheckpointProtocol == TerminalSnapshotCheckpointProtocol && p.checkpoint != nil {
 		checkpoint, err := p.checkpoint.snapshot(p.history.end)
-		if err != nil {
+		// Ghostty snapshots include Kitty pixels, placements and partial uploads.
+		// A large image may exceed the snapshot budget. Keep the previous
+		// raw replay path available in that case so the PTY stays accessible.
+		if err != nil && !p.checkpoint.hasGraphics {
 			return paneHistorySnapshot{}, nil, false, paneExitSnapshot{}, fmt.Errorf("terminal recovery checkpoint unavailable: %w", err)
 		}
 		if checkpoint != nil {

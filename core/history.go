@@ -1,14 +1,17 @@
 package core
 
 import (
+	"bytes"
+
 	"lcmd-webshell/internal/pkg/fonts"
 )
 
 type paneHistory struct {
-	chunks [][]byte
-	bytes  int
-	base   uint64
-	end    uint64
+	chunks      [][]byte
+	bytes       int
+	base        uint64
+	end         uint64
+	kittyPrefix int // Progress through ESC _ G at the retained history boundary.
 }
 
 type paneHistorySnapshot struct {
@@ -66,6 +69,7 @@ func (h *paneHistory) trim(limit int) {
 	dropBytes := h.bytes - limit
 	for dropBytes > 0 && len(h.chunks) > 0 {
 		chunk := h.chunks[0]
+		h.trackKittyBoundary(chunk[:min(dropBytes, len(chunk))])
 		if dropBytes >= len(chunk) {
 			dropBytes -= len(chunk)
 			h.bytes -= len(chunk)
@@ -87,7 +91,57 @@ func (h *paneHistory) trim(limit int) {
 	}
 }
 
+const kittyStart = "\x1b_G"
+
+// Only the last escape in the discarded prefix can straddle the cut. Keep
+// its state across PTY reads, never the discarded image bytes.
+func (h *paneHistory) trackKittyBoundary(discarded []byte) {
+	if i := bytes.LastIndexByte(discarded, '\x1b'); i >= 0 {
+		h.kittyPrefix = 1
+		discarded = discarded[i+1:]
+	}
+	for h.kittyPrefix > 0 && h.kittyPrefix < len(kittyStart) && len(discarded) > 0 {
+		if discarded[0] != kittyStart[h.kittyPrefix] {
+			h.kittyPrefix = 0
+			return
+		}
+		h.kittyPrefix++
+		discarded = discarded[1:]
+	}
+	if h.kittyPrefix == len(kittyStart) && bytes.IndexAny(discarded, "\x18\x1a") >= 0 {
+		h.kittyPrefix = 0
+	}
+}
+
+// A fresh raw replay has no parser state for a truncated Kitty command.
+// Resume at its terminator (or cancellation) instead of printing base64.
+// Delta subscribers already have their parser state and need every byte.
+func (h *paneHistory) rawReplayStart() uint64 {
+	if h.kittyPrefix == 0 {
+		return h.base
+	}
+	prefix := kittyStart[h.kittyPrefix:]
+	cursor := h.base
+	for _, chunk := range h.chunks {
+		n := min(len(prefix), len(chunk))
+		if string(chunk[:n]) != prefix[:n] {
+			return h.base
+		}
+		prefix = prefix[n:]
+		if i := bytes.IndexAny(chunk, "\x1b\x18\x1a"); i >= 0 {
+			return cursor + uint64(i)
+		}
+		cursor += uint64(len(chunk))
+	}
+	return cursor
+}
+
 func (h *paneHistory) snapshot() paneHistorySnapshot {
+	if start := h.rawReplayStart(); start != h.base {
+		snapshot := h.snapshotFrom(start)
+		snapshot.serverBase = start
+		return snapshot
+	}
 	return paneHistorySnapshot{
 		chunks:     append([][]byte(nil), h.chunks...),
 		serverBase: h.base,
