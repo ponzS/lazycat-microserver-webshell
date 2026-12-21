@@ -67,6 +67,28 @@ export const themeBrightness = (color) => {
   return (0.299 * red + 0.587 * green + 0.114 * blue) / 255;
 };
 
+export const statusBarColors = (background) => {
+  const rgb = hexToRGB(background) || [0, 0, 0];
+  const linear = rgb.map((channel) => {
+    const c = channel / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  const black = (luminance + 0.05) / 0.05;
+  const white = 1.05 / (luminance + 0.05);
+
+  // Older hosts don't expose their icon color. Tint just the safe area to
+  // the luminance where black and white have equal contrast.
+  const target = Math.sqrt(0.05 * 1.05) - 0.05;
+  const end = luminance < target ? 1 : 0;
+  const amount = (target - luminance) / (end - luminance);
+  const fallback = linear.map((channel) => {
+    const c = channel + amount * (end - channel);
+    return 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+  });
+  return { style: black > white ? "black" : "white", fallback: colorFromChannels(...fallback) };
+};
+
 export const normalizeThemeCatalog = (catalog) => {
   if (!Array.isArray(catalog)) {
     return [];

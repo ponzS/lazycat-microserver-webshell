@@ -2,7 +2,11 @@
 
 ## 职责
 
-`appearance/` 负责浏览器侧的主题目录、当前主题、主题持久化、页面 CSS 变量、浏览器 `theme-color`、主题选择器、设置页主题列表，以及这些 DOM、手势、滚动条、异步请求和 listener 的生命周期。宿主接入与 lzc-music 一致：初始 HTML 使用 `lzcapp-navigation-bar-scheme=hidden`、`lzcapp-disable-dark=true`、`mobile-web-app-capable=yes` 和 `apple-mobile-web-app-status-bar-style=black-translucent`，安全区读取宿主变量并回退到浏览器 env；不调用全屏/控制栏切换，也不单独覆盖 Android inset。既有 iOS 关闭按钮隐藏由宿主接入脚本维护，主题变化只同步页面颜色和 `theme-color`。
+`appearance/` 负责主题目录、当前主题和持久化、页面 CSS 变量、浏览器 `theme-color`、移动端状态栏图标、主题选择器、设置页主题列表及相关生命周期。初始 HTML 保留 `lzcapp-navigation-bar-scheme=hidden`、`lzcapp-disable-dark=true`、`mobile-web-app-capable=yes` 和 `apple-mobile-web-app-status-bar-style=black-translucent`。安全区读取宿主变量并回退到浏览器 env。既有 iOS 关闭按钮隐藏由宿主接入脚本维护。
+
+仅懒猫移动客户端的顶层页面根据顶栏背景与黑白图标的对比度选择前景色。应用主题和恢复前台时同步样式，离开页面或销毁时恢复自动模式。缺少接口或调用失败时，仅在顶部安全区显示兼顾黑白图标的底色。保留原有留白、全屏状态和底部导航栏。
+
+Android 仅提供 `SetStatusBarColor` 时，使用透明黑或透明白让宿主按 RGB 选择图标颜色，实际背景由终端主题绘制。夜间模式下旧客户端会忽略该调用并保留白色图标，此时仅对浅色主题的顶部安全区叠加渐变阴影。离开时恢复透明系统栏及客户端默认图标。
 
 本模块当前只接管主题责任域。字体文件、字体选择、字号、行高和 scrollback 由 `settings/` 与终端 metrics/resize 模块维护，通过公开契约接入，不能重新把实现放回 `global-runtime.js`。
 
@@ -56,6 +60,7 @@ Controller 的主要公开 API：
 - `appearance_controller.js`：主题状态、模块编排、generation、公开 API 和资源清理。
 - `appearance_lifecycle.js`：选择器、主题列表和边缘滑动监听的注册与移除。
 - `appearance_view.js`：主题 DOM、CSS variables、浏览器 theme-color、列表和滚动条适配。
+- `status_bar.js`：iOS 和 Android 状态栏前景色同步、恢复和旧客户端兼容。
 - `theme_catalog.js`：内置 fallback catalog、版本化 `themes.json` URL 和可取消 loader。
 - `theme_model.js`：主题复制、选择、归一化和终端颜色纯函数。
 - `theme_preview.js`：主题卡片测量与 Canvas 绘制。

@@ -89,6 +89,17 @@ button {
   font: inherit;
 }
 
+/* Backdrop for hosts without foreground control. It takes no layout space. */
+:root[data-status-bar-backdrop] body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--lzc-safe-area-inset-top);
+  background: var(--status-bar-backdrop);
+  pointer-events: none;
+  z-index: 200;
+}
+
 .app-shell {
   position: fixed;
   inset: 0;

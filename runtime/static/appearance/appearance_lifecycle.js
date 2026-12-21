@@ -1,4 +1,7 @@
 export function createAppearanceLifecycle({
+  documentObject,
+  windowObject,
+  darkMode,
   elements = {},
   handlers = {},
 } = {}) {
@@ -29,6 +32,11 @@ export function createAppearanceLifecycle({
         return;
       }
       started = true;
+      listen(documentObject, "visibilitychange", handlers.onResume);
+      listen(darkMode, "change", handlers.onResume);
+      listen(windowObject, "pageshow", handlers.onResume);
+      listen(windowObject, "focus", handlers.onResume);
+      listen(windowObject, "pagehide", handlers.onPageHide);
       listen(elements.pickerClose, "click", handlers.onClosePicker);
       listen(elements.pickerBackdrop, "click", handlers.onBackdropClick);
       listen(elements.pickerBackdrop, "touchstart", handlers.onTouchStart, { passive: true });

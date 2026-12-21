@@ -1,5 +1,6 @@
 import { createOverlayScrollbar } from "../ui/overlay_scrollbar.js";
 import { themeRGBA, normalizeThemeColor } from "./theme_model.js";
+import { createStatusBar } from "./status_bar.js";
 import {
   drawThemePreviewCard,
   measureThemeCardWidth,
@@ -11,6 +12,7 @@ export function createAppearanceView({
   windowObject = globalThis.window,
 } = {}) {
   const byID = (id) => documentObject?.getElementById?.(id) || null;
+  const statusBar = createStatusBar({ documentObject, windowObject });
   const elements = {
     pickerBackdrop: byID("themePickerBackdrop"),
     pickerClose: byID("themePickerClose"),
@@ -80,6 +82,7 @@ export function createAppearanceView({
 
   return {
     elements,
+    statusBar,
     applyDocumentTheme(theme) {
       if (!theme) {
         return;
@@ -109,6 +112,7 @@ export function createAppearanceView({
       setCSS("--input-focus-border", themeRGBA(theme.accent, 0.52));
       const meta = documentObject?.querySelector?.('meta[name="theme-color"]');
       meta?.setAttribute?.("content", normalizeThemeColor(theme.background));
+      statusBar?.sync(theme.background);
       if (documentObject?.body?.dataset) {
         documentObject.body.dataset.theme = theme.id;
       }
@@ -120,6 +124,7 @@ export function createAppearanceView({
       pickerScrollbar?.reset();
     },
     dispose() {
+      statusBar?.reset();
       this.closePicker();
       pickerScrollbar?.dispose();
       settingsScrollbar?.dispose();

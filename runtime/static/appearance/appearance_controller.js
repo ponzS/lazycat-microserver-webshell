@@ -169,6 +169,8 @@ export function createAppearanceController({
   };
 
   const lifecycleHandlers = {
+    onResume: view.statusBar && (() => view.statusBar.sync(activeTheme?.background)),
+    onPageHide: view.statusBar?.reset,
     onBackdropClick: handleBackdropClick,
     onClosePicker: closePicker,
     onSelectTheme: (event) => applyTheme(view.themeIDFromEvent?.(event)),
@@ -273,6 +275,9 @@ export function createAppearanceController({
       }
       started = true;
       lifecycle = lifecycleFactory({
+        documentObject,
+        windowObject,
+        darkMode: view.statusBar?.darkMode,
         elements: view.elements || {},
         handlers: lifecycleHandlers,
       });
