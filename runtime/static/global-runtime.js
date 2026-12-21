@@ -2792,7 +2792,11 @@ export function startGlobalRuntime() {
         syncCustomSelectPosition();
         if (!isMobileLayout()) {
           closeMobileCloseConfirm(false);
-          terminalResize?.scheduleTabLiveGeometry(currentTab());
+          // Wide touch layouts also receive window.resize for the software
+          // keyboard. Let the viewport controller distinguish it from a fold.
+          if (!isTouchShortcutLayout() || !terminalViewport?.usesInsets()) {
+            terminalResize?.scheduleTabLiveGeometry(currentTab());
+          }
         }
         appearance.handleResize();
         updateMobileActiveTabTitle();
