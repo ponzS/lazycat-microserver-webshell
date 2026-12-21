@@ -1,10 +1,12 @@
 import { createTerminalViewportLifecycle } from "./viewport_lifecycle.js";
 import {
   currentMobileViewportOrientation as readMobileViewportOrientation,
+  isIPadViewport,
   isKeyboardLikeViewportHeightChange as keyboardLikeViewportHeightChange,
   measureTerminalViewportGeometry,
   measureMobileViewportBottomInset as readMobileViewportBottomInset,
   normalizeViewportPixels,
+  splitKeyboardInset,
   terminalViewportGeometryEqual,
   terminalViewportGeometryRequiresClaim,
   terminalViewportPanY,
@@ -64,6 +66,7 @@ export function createTerminalMobileViewportController({
   let mobileKeyboardViewportActive = false;
   let mobileKeyboardResizeSuppressedUntil = 0;
   let mobileKeyboardDismissRecoverySeq = 0;
+  let iPadKeyboardProbeReady = false;
   let terminalInputViewportLockSession = null;
   const lifecycle = lifecycleFactory({ windowObject, documentObject });
   let lastViewportGeometry = measureTerminalViewportGeometry({ windowObject, documentObject });
@@ -433,6 +436,20 @@ export function createTerminalMobileViewportController({
     documentObject,
   });
 
+  // A split iPad keyboard can cover both bottom corners without changing
+  // visualViewport or emitting a resize. Give the docked keyboard time to
+  // report its real height before reserving space for the split keyboard.
+  const onIPadInputFocus = (event) => {
+    iPadKeyboardProbeReady = false;
+    lifecycle.clearTimeout("ipad-keyboard-probe");
+    if (event.type !== "focusin" || !isTerminalTextareaFocused() || !isTouchShortcutLayout()) return;
+    lifecycle.timeout("ipad-keyboard-probe", () => {
+      if (!isTerminalTextareaFocused()) return;
+      iPadKeyboardProbeReady = true;
+      syncMobileVisualViewport();
+    }, mobileKeyboardResizeSettleMs);
+  };
+
   const forceClearMobileKeyboardDockIfTerminalBlurred = () => {
     if (!usesMobileViewportInsets() || isTerminalTextareaFocused()) {
       return false;
@@ -553,7 +570,11 @@ export function createTerminalMobileViewportController({
     const shouldResizeTerminal = supportsViewportInsets && isTouchShortcutLayout();
     const useKeyboardInset = isIOSPlatform(navigatorObject);
     const visualViewport = windowObject?.visualViewport;
-    const nextHeight = normalizeViewportPixels(visualViewport?.height || windowObject?.innerHeight || 0);
+    const visualHeight = normalizeViewportPixels(visualViewport?.height || windowObject?.innerHeight || 0);
+    const measuredBottomInset = measureMobileViewportBottomInset();
+    const splitInset = iPadKeyboardProbeReady && shouldResizeTerminal && isTerminalTextareaFocused()
+      ? splitKeyboardInset(visualViewport, measuredBottomInset) : 0;
+    const nextHeight = visualHeight - splitInset;
     const orientationChanged = detectOrientation && rememberMobileViewportOrientationChange();
     const shouldRecoverOrientation = orientationChanged;
     const currentGeometry = measureTerminalViewportGeometry({ windowObject, documentObject });
@@ -567,7 +588,7 @@ export function createTerminalMobileViewportController({
       lifecycle.clearTimeout("mobile-keyboard-resize-release");
     }
     let inputLock = ignoreTerminalInputLock ? null : activeTerminalInputViewportLock();
-    const lockedViewportBottomInset = inputLock ? measureMobileViewportBottomInset() : 0;
+    const lockedViewportBottomInset = inputLock ? splitInset || measuredBottomInset : 0;
     const keyboardOpenedAfterLock = Boolean(
       inputLock
       && !inputLock.keyboardActive
@@ -626,8 +647,8 @@ export function createTerminalMobileViewportController({
       syncTerminalViewportPan(inputLock.session);
       return true;
     }
-    if (orientationChanged && nextHeight > 0) {
-      mobileViewportReferenceHeight = nextHeight;
+    if (orientationChanged && visualHeight > 0) {
+      mobileViewportReferenceHeight = visualHeight;
     }
     if (!supportsViewportInsets) {
       const previousHeight = mobileViewportHeight;
@@ -658,7 +679,6 @@ export function createTerminalMobileViewportController({
       return true;
     }
     const viewportOffsetTop = normalizeViewportPixels(visualViewport?.offsetTop);
-    const measuredBottomInset = measureMobileViewportBottomInset();
     const measuredReferenceInset = visualViewport
       ? normalizeViewportPixels(
         (mobileViewportReferenceHeight || nextHeight) - visualViewport.height - viewportOffsetTop,
@@ -670,6 +690,7 @@ export function createTerminalMobileViewportController({
     );
     const measuredInset = Math.max(
       measuredBottomInset,
+      splitInset,
       shouldTrustReferenceInset ? measuredReferenceInset : 0,
     );
     const nextKeyboardActive = measuredInset > mobileKeyboardInsetThresholdPx
@@ -686,7 +707,7 @@ export function createTerminalMobileViewportController({
     const heightChanged = nextHeight !== mobileViewportHeight;
     const insetChanged = nextInset !== mobileKeyboardInsetBottom;
     const safeOffsetChanged = nextSafeOffset !== mobileClientBottomSafeOffset;
-    if (nextInset === 0 && nextHeight > 0 && (orientationChanged || nextHeight > mobileViewportReferenceHeight)) {
+    if (!splitInset && nextInset === 0 && nextHeight > 0 && (orientationChanged || nextHeight > mobileViewportReferenceHeight)) {
       mobileViewportReferenceHeight = nextHeight;
     }
     mobileViewportHeight = nextHeight;
@@ -739,6 +760,8 @@ export function createTerminalMobileViewportController({
       }
       started = true;
       lifecycle.start({
+        onInputFocus: isIOSPlatform(navigatorObject) && isIPadViewport(navigatorObject)
+          ? onIPadInputFocus : null,
         onPreventZoom: preventMobileViewportZoom,
         onWindowResize: () => {
           syncMobileVisualViewport();

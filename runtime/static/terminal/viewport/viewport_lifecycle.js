@@ -91,6 +91,10 @@ export function createTerminalViewportLifecycle({
         listen(documentObject, type, handlers.onPreventZoom || noop, zoomOptions);
       }
       listen(windowObject, "resize", handlers.onWindowResize || noop);
+      if (handlers.onInputFocus) {
+        listen(documentObject, "focusin", handlers.onInputFocus);
+        listen(documentObject, "focusout", handlers.onInputFocus);
+      }
       if (listenVisualViewport) {
         listen(windowObject?.visualViewport, "resize", handlers.onVisualViewport || noop);
         listen(windowObject?.visualViewport, "scroll", handlers.onVisualViewport || noop);

@@ -1,5 +1,18 @@
 export const normalizeViewportPixels = (value) => Math.max(0, Math.round(Number(value) || 0));
 
+// iPadOS can identify a tablet as a Mac when requesting desktop sites.
+export function isIPadViewport(navigatorObject) {
+  return /iPad/i.test(navigatorObject?.userAgent || "")
+    || /^(iPad|Mac)/i.test(navigatorObject?.platform || "");
+}
+
+export function splitKeyboardInset(visualViewport, measuredBottomInset) {
+  if (!visualViewport || visualViewport.scale !== 1 || visualViewport.offsetTop || measuredBottomInset) return 0;
+  // The split keyboard and its suggestion row occupy about 350 CSS pixels
+  // on iPad mini. Leave at least half the viewport for short windows.
+  return Math.min(360, Math.floor(visualViewport.height / 2));
+}
+
 const normalizeViewportScale = (value) => Math.max(0, Math.round((Number(value) || 0) * 1000) / 1000);
 
 export function currentMobileViewportOrientation({
