@@ -11,7 +11,7 @@ const (
 	maxPendingTerminalQuery           = 64
 	primaryDeviceAttributesResponse   = "\x1b[?1;2c"
 	secondaryDeviceAttributesResponse = "\x1b[>0;0;0c"
-	programStatusSupportResponse      = "\x1b]7501;?\x1b\\"
+	programStatusSupportBody          = "\x1b]7501;?:states=idle,working,done,blocked,error"
 	defaultTerminalForegroundColor    = "#00cd00"
 	defaultTerminalBackgroundColor    = "#000000"
 	defaultTerminalCursorColor        = "#00cd00"
@@ -160,9 +160,10 @@ func (p *terminalPane) terminalOSCQueryResponse(sequence []byte) (string, bool) 
 	}
 	switch string(sequence[2:terminator]) {
 	case "7501;?":
-		// Reply here, before a following DA sentinel, even without a viewer.
-		// Applications may otherwise disable their lifecycle reports entirely.
-		return programStatusSupportResponse, true
+		// Reply before a following DA sentinel, even without a viewer. Include
+		// capabilities so the echo filter cannot mistake the next bare query
+		// for a previous reply that was never echoed by the raw-mode PTY.
+		return programStatusSupportBody + string(sequence[terminator:]), true
 	case "10;?":
 		return terminalOSCColorResponse("10", p.terminalForegroundColorValue()), true
 	case "11;?":
