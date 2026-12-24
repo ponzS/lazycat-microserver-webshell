@@ -346,11 +346,10 @@ export function createDesktopWorkspaceController({
       directory.sync();
       if (open && active) overviewView.animateEntrance();
     },
-    renderOverview(overview, paneSource) {
-      if (!isOverviewEnabled()) return false;
-      overviewView.render({ view: overview, groups: groups(), activeTabId: getActiveTabId(), paneSource,
+    renderOverview(overview) {
+      if (!isOverviewEnabled()) return null;
+      return overviewView.render({ view: overview, groups: groups(), activeTabId: getActiveTabId(),
         mobileLayout: isMobileLayout() });
-      return true;
     },
     select,
     selectAdjacentSession(offset) {

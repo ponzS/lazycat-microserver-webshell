@@ -3873,6 +3873,11 @@ body.is-mobile-shortcut-dragging {
   box-sizing: border-box;
 }
 
+/* Mobile overview preserves the visible card across structural updates itself. */
+:where(body:not(.responsive-desktop-layout)) .tab-overview-grid {
+  overflow-anchor: none;
+}
+
 .tab-overview-grid::-webkit-scrollbar {
   width: 0;
   height: 0;

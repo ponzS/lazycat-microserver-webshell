@@ -50,7 +50,8 @@ export function createTerminalOverviewController({
   let tabOverviewRenderFrame = 0;
   let tabOverviewFocusFrame = 0;
   let tabOverviewScrollIdleTimer = 0;
-  let tabOverviewRenderPending = false;
+  let tabOverviewRenderPending = null;
+  let tabOverviewPreviewItems = [];
   let tabOverviewDragState = null;
   let tabOverviewSuppressClickUntil = 0;
   let mobileOverviewEdgeSwipe = null;
@@ -63,7 +64,7 @@ export function createTerminalOverviewController({
     documentObject,
     windowObject,
     canCapturePane: canPersistPreview,
-    onReady: () => scheduleTabOverviewRender(),
+    onReady: () => scheduleTabOverviewRender({ paintOnly: true }),
     onError: onPreviewError,
   });
 
@@ -114,38 +115,54 @@ export function createTerminalOverviewController({
   };
 
   const renderTabOverview = () => measureTask("tab overview render", () => {
-    if (disposed || !view.elements?.grid) {
+    const mode = tabOverviewRenderPending;
+    if (!mode || !isTabOverviewOpen() || !view.elements?.grid
+        || tabOverviewDragState || tabOverviewScrollIdleTimer) {
       return;
     }
-    // Keep the touched card and scroll geometry stable through the gesture and
-    // native momentum. Apply the latest preview after interaction settles.
-    if (tabOverviewDragState || tabOverviewScrollIdleTimer) {
-      tabOverviewRenderPending = true;
-      return;
+    tabOverviewRenderPending = null;
+    if (mode === "layout") {
+      const mobileLayout = isMobileLayout();
+      const renderCards = () => {
+        const groupedItems = getGroupedOverview()?.renderOverview(view);
+        if (groupedItems) return groupedItems;
+        view.elements.grid.classList.remove("desktop-overview-groups", "mobile-overview-groups");
+        return view.renderTabs?.({
+          orderedTabs: orderedTabsSnapshot(),
+          activeTabId: getActiveTabId(),
+          mobileLayout,
+        }) || [];
+      };
+      tabOverviewPreviewItems = mobileLayout && view.preserveScrollPosition
+        ? view.preserveScrollPosition(renderCards)
+        : renderCards();
     }
-    tabOverviewRenderPending = false;
-    const grouped = getGroupedOverview();
-    if (grouped?.renderOverview(view, paneOverviewSource)) return;
-    view.elements.grid.classList.remove("desktop-overview-groups", "mobile-overview-groups");
-    const orderedTabs = orderedTabsSnapshot();
-    const previewItems = view.renderTabs?.({
-      orderedTabs,
-      activeTabId: getActiveTabId(),
-      mobileLayout: isMobileLayout(),
-    }) || [];
-    for (const item of previewItems) {
+    for (const item of tabOverviewPreviewItems) {
       view.drawPreview?.(item.canvas, item.tab, paneOverviewSource);
     }
   });
 
-  function scheduleTabOverviewRender() {
-    if (disposed || !isTabOverviewOpen() || tabOverviewRenderFrame) {
+  function queueTabOverviewRender() {
+    // Keep the touched card and scroll geometry stable through the gesture and
+    // native momentum. A layout update takes precedence over a thumbnail paint.
+    if (!tabOverviewRenderPending || !isTabOverviewOpen() || tabOverviewRenderFrame
+        || tabOverviewDragState || tabOverviewScrollIdleTimer) {
       return;
     }
     tabOverviewRenderFrame = requestFrame(() => {
       tabOverviewRenderFrame = 0;
       renderTabOverview();
     });
+  }
+
+  function scheduleTabOverviewRender({ paintOnly = false } = {}) {
+    if (!isTabOverviewOpen()) {
+      return;
+    }
+    if (!paintOnly || !tabOverviewRenderPending) {
+      tabOverviewRenderPending = paintOnly ? "paint" : "layout";
+    }
+    queueTabOverviewRender();
   }
 
   const clearTabOverviewScrollIdleTimer = () => {
@@ -160,7 +177,7 @@ export function createTerminalOverviewController({
     clearTabOverviewScrollIdleTimer();
     tabOverviewScrollIdleTimer = windowObject?.setTimeout?.(() => {
       tabOverviewScrollIdleTimer = 0;
-      if (tabOverviewRenderPending) scheduleTabOverviewRender();
+      queueTabOverviewRender();
     }, tabOverviewScrollIdleDelayMs) || 0;
     if (tabOverviewDragState) {
       tabOverviewSuppressClickUntil = now() + 350;
@@ -320,7 +337,7 @@ export function createTerminalOverviewController({
     const shouldMove = state.dragging && !cancel && targetIndex >= 0 && targetIndex !== state.originalIndex;
     resetTabOverviewDraggedCard(state);
     tabOverviewDragState = null;
-    if (tabOverviewRenderPending) scheduleTabOverviewRender();
+    queueTabOverviewRender();
     if (!state.dragging) {
       return;
     }
@@ -569,7 +586,8 @@ export function createTerminalOverviewController({
   const closeTabOverview = () => {
     finishTabOverviewDrag({ cancel: true });
     clearTabOverviewScrollIdleTimer();
-    tabOverviewRenderPending = false;
+    tabOverviewRenderPending = null;
+    tabOverviewPreviewItems = [];
     if (tabOverviewRenderFrame) {
       cancelFrame(tabOverviewRenderFrame);
       tabOverviewRenderFrame = 0;
@@ -583,13 +601,14 @@ export function createTerminalOverviewController({
   };
 
   const openTabOverview = () => {
-    if (disposed || !view.elements?.root) {
+    if (disposed || isTabOverviewOpen() || !view.elements?.root) {
       return;
     }
     prepareOpen();
     view.setOpen?.(true);
     onOverviewVisibilityChange(true);
     getGroupedOverview()?.refresh();
+    tabOverviewRenderPending = "layout";
     renderTabOverview();
     scheduleTabOverviewRender();
     tabOverviewFocusFrame = requestFrame(() => {
@@ -908,7 +927,8 @@ export function createTerminalOverviewController({
       disposed = true;
       finishTabOverviewDrag({ cancel: true });
       clearTabOverviewScrollIdleTimer();
-      tabOverviewRenderPending = false;
+      tabOverviewRenderPending = null;
+      tabOverviewPreviewItems = [];
       stopTabOverviewDragTracking();
       if (tabOverviewRenderFrame) {
         cancelFrame(tabOverviewRenderFrame);

@@ -85,6 +85,47 @@ export function createTerminalOverviewView({
     return changed;
   };
 
+  const preserveScrollPosition = (render) => {
+    const { grid } = elements;
+    if (!grid?.firstElementChild || !grid.clientHeight) return render();
+
+    const scrollTop = grid.scrollTop;
+    const viewportTop = grid.getBoundingClientRect().top + grid.clientTop;
+    const anchors = Array.from(grid.querySelectorAll(".tab-overview-card[data-tab-id]"), (card) => {
+      const rect = card.getBoundingClientRect();
+      return { card, top: rect.top - viewportTop, bottom: rect.bottom - viewportTop };
+    });
+    const visibleHeight = grid.clientHeight;
+    const firstVisible = anchors.find(({ top, bottom }) => bottom > 0 && top < visibleHeight);
+    const result = render();
+
+    // Both renderers retain card nodes for the same session. If the first card
+    // was closed, use the nearest surviving card in the old layout instead.
+    let anchor = firstVisible;
+    if (anchor && !grid.contains(anchor.card)) {
+      anchor = null;
+      let distance = Infinity;
+      for (const candidate of anchors) {
+        const delta = Math.abs(candidate.top - firstVisible.top);
+        if (delta < distance && grid.contains(candidate.card)) {
+          anchor = candidate;
+          distance = delta;
+        }
+      }
+    }
+    // Measure after card placement and scrollbar sizing, then compensate before
+    // paint. Read the current scroll offset in case layout clamped it already.
+    const maxScrollTop = Math.max(0, grid.scrollHeight - grid.clientHeight);
+    const currentScrollTop = grid.scrollTop;
+    const nextViewportTop = grid.getBoundingClientRect().top + grid.clientTop;
+    const target = anchor
+      ? currentScrollTop + (anchor.card.getBoundingClientRect().top - nextViewportTop - anchor.top)
+      : scrollTop;
+    const clamped = Math.max(0, Math.min(maxScrollTop, target));
+    if (Math.abs(clamped - currentScrollTop) > 0.5) grid.scrollTop = clamped;
+    return result;
+  };
+
   const canvasSize = (canvas) => {
     const rect = canvas.parentElement?.getBoundingClientRect?.() || canvas.getBoundingClientRect?.();
     const size = terminalSize();
@@ -352,6 +393,7 @@ export function createTerminalOverviewView({
         line: styles.getPropertyValue?.("--chrome-line")?.trim?.() || "rgba(148, 163, 184, 0.18)",
       };
     },
+    preserveScrollPosition,
     renderTabs,
     syncPreviewRatio,
     syncScrollable,

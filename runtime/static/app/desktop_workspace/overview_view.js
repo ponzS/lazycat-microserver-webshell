@@ -12,7 +12,7 @@ export function createDesktopOverviewView({ documentObject = document } = {}) {
         duration: reducedMotion ? 125 : 180, easing: "cubic-bezier(0.23, 1, 0.32, 1)",
       });
     },
-    render({ view, groups, activeTabId, paneSource, mobileLayout = false }) {
+    render({ view, groups, activeTabId, mobileLayout = false }) {
       const grid = view.elements.grid;
       grid.classList.add("desktop-overview-groups");
       grid.classList.toggle("mobile-overview-groups", mobileLayout);
@@ -52,12 +52,12 @@ export function createDesktopOverviewView({ documentObject = document } = {}) {
           sections.set(group.selector, section);
         }
         if (grid.children[index] !== section.root) grid.insertBefore(section.root, grid.children[index] || null);
-        section.title.textContent = group.name;
+        if (section.title.textContent !== group.name) section.title.textContent = group.name;
         section.add.disabled = !group.running;
         section.add.title = `在 ${group.name} 新建终端会话`;
         section.add.setAttribute("aria-label", section.add.title);
         section.message.hidden = !group.message || (group.tabs.length > 0 && !group.error);
-        section.message.textContent = group.message;
+        if (section.message.textContent !== group.message) section.message.textContent = group.message;
         const ids = new Set(group.tabs.map((tab) => tab.id));
         for (const [id, item] of section.items) {
           if (!ids.has(id)) {
@@ -103,8 +103,9 @@ export function createDesktopOverviewView({ documentObject = document } = {}) {
           item.card.classList.toggle("active", selected);
           if (selected) item.card.setAttribute("aria-current", "true");
           else item.card.removeAttribute("aria-current");
-          item.label.textContent = tab.label || tab.id;
-          item.card.title = item.label.textContent;
+          const label = tab.label || tab.id;
+          if (item.label.textContent !== label) item.label.textContent = label;
+          item.card.title = label;
           item.main.disabled = !group.running;
           item.close.disabled = !group.running;
           item.main.setAttribute("aria-label", `切换到 ${group.name} 的 ${item.label.textContent}`);
@@ -125,7 +126,7 @@ export function createDesktopOverviewView({ documentObject = document } = {}) {
         view.syncPreviewRatio(mobileLayout);
         view.syncScrollable();
       }
-      for (const { canvas, tab } of previews) view.drawPreview(canvas, tab, paneSource);
+      return previews;
     },
     clear() {
       entrance?.cancel();
