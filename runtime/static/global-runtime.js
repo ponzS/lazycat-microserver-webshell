@@ -1567,6 +1567,9 @@ export function startGlobalRuntime() {
       devices.closePanel({ focus: false });
       instances.closeSwitcher();
     },
+    canHandleAndroidHostBack: !isEmbedMode && isAndroidPlatform(navigator)
+      ? () => !document.body?.classList.contains("mobile-keyboard-visible") && !terminalSearch?.isOpen()
+      : null,
     isBlockingOverlayOpen: () => Boolean(
       appearance.isPickerOpen()
       || settings?.isOpen()

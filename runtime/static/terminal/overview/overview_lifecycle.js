@@ -7,6 +7,7 @@ export function createTerminalOverviewLifecycle({
   const listeners = [];
   let started = false;
   let disposed = false;
+  let restoreHostBack = null;
 
   const listen = (target, type, listener, options) => {
     if (!target?.addEventListener || typeof listener !== "function") {
@@ -24,12 +25,37 @@ export function createTerminalOverviewLifecycle({
     };
   };
 
+  const registerHostBack = () => {
+    if (!windowObject || typeof handlers.onHostBack !== "function") {
+      return;
+    }
+    const hadOwnHandler = Object.hasOwn(windowObject, "onBackPress");
+    const previousHandler = windowObject.onBackPress;
+    const onBackPress = () => (
+      (typeof previousHandler === "function" && previousHandler.call(windowObject) === true)
+      || handlers.onHostBack() === true
+    );
+    windowObject.onBackPress = onBackPress;
+    restoreHostBack = () => {
+      if (windowObject.onBackPress !== onBackPress) {
+        return;
+      }
+      if (hadOwnHandler) {
+        windowObject.onBackPress = previousHandler;
+      } else {
+        delete windowObject.onBackPress;
+      }
+    };
+  };
+
   return Object.freeze({
     dispose() {
       if (disposed) {
         return;
       }
       disposed = true;
+      restoreHostBack?.();
+      restoreHostBack = null;
       for (const [target, type, listener, options] of listeners.splice(0)) {
         target.removeEventListener?.(type, listener, options);
       }
@@ -50,6 +76,7 @@ export function createTerminalOverviewLifecycle({
       listen(documentObject, "touchend", handlers.onEdgeSwipeEnd, { capture: true, passive: true });
       listen(documentObject, "touchcancel", handlers.onEdgeSwipeEnd, { capture: true, passive: true });
       listen(windowObject, "resize", handlers.onResize);
+      registerHostBack();
     },
   });
 }

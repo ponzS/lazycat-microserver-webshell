@@ -23,6 +23,7 @@ export function createTerminalOverviewController({
   onPreviewError = noop,
   prepareOpen = noop,
   isBlockingOverlayOpen = () => false,
+  canHandleAndroidHostBack = null,
   createTab = async () => {},
   activateTab = noop,
   closeTab = noop,
@@ -723,6 +724,21 @@ export function createTerminalOverviewController({
     isTabOverviewOpen() || isBlockingOverlayOpen()
   );
 
+  // The Android host can commit Back before the page receives touchmove or
+  // popstate. Its synchronous callback does not need an eligible history entry.
+  const handleAndroidHostBack = () => {
+    if (disposed || !view.elements?.root || !isMobileLayout()
+        || !canHandleAndroidHostBack?.() || isBlockingOverlayOpen()) {
+      return false;
+    }
+    if (isTabOverviewOpen()) {
+      closeTabOverview();
+    } else {
+      openTabOverview();
+    }
+    return true;
+  };
+
   const openTabOverviewFromHistoryBack = () => {
     if (!isMobileLayout()) {
       return false;
@@ -874,6 +890,7 @@ export function createTerminalOverviewController({
       onCardPointerDown: handleTabOverviewCardPointerDown,
       onEdgeSwipeStart: handleMobileOverviewEdgeSwipeStart,
       onEdgeSwipeEnd: resetMobileOverviewEdgeSwipe,
+      onHostBack: canHandleAndroidHostBack ? handleAndroidHostBack : null,
       onResize: () => {
         ensureMobileOverviewHistoryGuard();
         scheduleTabOverviewRender();
