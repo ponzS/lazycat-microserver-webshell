@@ -91,35 +91,36 @@ export function createTerminalOverviewView({
 
     const scrollTop = grid.scrollTop;
     const viewportTop = grid.getBoundingClientRect().top + grid.clientTop;
-    const anchors = Array.from(grid.querySelectorAll(".tab-overview-card[data-tab-id]"), (card) => {
-      const rect = card.getBoundingClientRect();
-      return { card, top: rect.top - viewportTop, bottom: rect.bottom - viewportTop };
+    const rows = grid.querySelectorAll(".desktop-overview-group-header, .tab-overview-card[data-tab-id]");
+    const anchors = Array.from(rows, (element) => {
+      const rect = element.getBoundingClientRect();
+      return { element, top: rect.top - viewportTop, bottom: rect.bottom - viewportTop };
     });
     const visibleHeight = grid.clientHeight;
     const firstVisible = anchors.find(({ top, bottom }) => bottom > 0 && top < visibleHeight);
     const result = render();
 
-    // Both renderers retain card nodes for the same session. If the first card
-    // was closed, use the nearest surviving card in the old layout instead.
+    // Group headers are retained by instance, including groups with no cards.
+    // If the anchor was removed, use the closest surviving row in the old layout.
     let anchor = firstVisible;
-    if (anchor && !grid.contains(anchor.card)) {
+    if (anchor && !grid.contains(anchor.element)) {
       anchor = null;
       let distance = Infinity;
       for (const candidate of anchors) {
         const delta = Math.abs(candidate.top - firstVisible.top);
-        if (delta < distance && grid.contains(candidate.card)) {
+        if (delta < distance && grid.contains(candidate.element)) {
           anchor = candidate;
           distance = delta;
         }
       }
     }
-    // Measure after card placement and scrollbar sizing, then compensate before
+    // Measure after row placement and scrollbar sizing, then compensate before
     // paint. Read the current scroll offset in case layout clamped it already.
     const maxScrollTop = Math.max(0, grid.scrollHeight - grid.clientHeight);
     const currentScrollTop = grid.scrollTop;
     const nextViewportTop = grid.getBoundingClientRect().top + grid.clientTop;
     const target = anchor
-      ? currentScrollTop + (anchor.card.getBoundingClientRect().top - nextViewportTop - anchor.top)
+      ? currentScrollTop + (anchor.element.getBoundingClientRect().top - nextViewportTop - anchor.top)
       : scrollTop;
     const clamped = Math.max(0, Math.min(maxScrollTop, target));
     if (Math.abs(clamped - currentScrollTop) > 0.5) grid.scrollTop = clamped;
