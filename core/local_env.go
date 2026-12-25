@@ -2,6 +2,10 @@ package core
 
 import "strings"
 
+// WorkspaceTerminalProgram identifies the Ghostty-compatible LightOS terminal.
+// Standalone SSH sessions do not necessarily use a LightOS viewer.
+const WorkspaceTerminalProgram = "ghostty"
+
 // LocalEnvironment preserves the user's shell configuration, but never passes
 // the desktop application's private proxy settings to interactive programs.
 func LocalEnvironment(source []string) []string {

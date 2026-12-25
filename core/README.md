@@ -91,7 +91,7 @@ Agent v66 支持在同一工作区内将现有窗格移入已有会话。移动�
 
 Agent v59 细化 Linux 前台 Node 工具名称，沿用 v58 的帧、工作区字段和快照能力。
 
-Agent v58 启用随包 Ghostty 官方 Kitty Graphics 和 Wuffs PNG 解码。原生与 Web 共用官方图片存储、布局、占位解析和动画；平台仅复制像素并按 RenderState 分层绘制。维护补丁与 ABI 位于 `ghostty-web/patches/ghostty-wasm-graphics.patch`、`ghostty-web/wasm/webshell_images.zig` 和 `webshell_abi.zig`。仅接受 direct 传输，拒绝读取客户端本地文件和共享内存。新建本地/容器 PTY 使用 `TERM_PROGRAM=LightOS-Ghostty`，不修改已有进程环境。
+Agent v58 启用随包 Ghostty 官方 Kitty Graphics 和 Wuffs PNG 解码。原生与 Web 共用官方图片存储、布局、占位解析和动画；平台仅复制像素并按 RenderState 分层绘制。维护补丁与 ABI 位于 `ghostty-web/patches/ghostty-wasm-graphics.patch`、`ghostty-web/wasm/webshell_images.zig` 和 `webshell_abi.zig`。仅接受 direct 传输，拒绝读取客户端本地文件和共享内存。
 
 CSI/Kitty 查询由服务端相同核心按输出顺序应答，不依赖已连接的客户端，也不重复接受客户端应答；OSC 7501 和颜色查询保留原入口。v74 起图片和文字会话都可使用 `ghostty-snapshot-v1`（GHOSTSNP）。实际 WASM 指纹由分发清单记录，不跨不兼容构建恢复。
 
@@ -116,3 +116,5 @@ Agent v73 accompanies the per-account preference to hide powered-off devices. Te
 Agent v74 在现有 GHOSTSNP 快照中恢复 Kitty 图片、放置位置及未完成的分块传输。解码与实时终端共用 64 MiB 图片预算。原始历史仍按配置行数 × 350 字节裁剪。图片快照无法编码或超过压缩上限时保留原始回放通路。手工验证时，使用 chafa 输出比历史容量大的图片，刷新页面并检查图片、提示符和后续输入。
 
 Agent v75 的 OSC 7501 能力应答包含 `states=idle,working,done,blocked,error`，并沿用查询的 BEL/ST 结束符。应答与裸查询不再相同，原始模式未回显的旧应答不会吞掉复用同一 PTY 时的下次查询。Provider 保留 v74 的既有能力，终端帧、工作区元数据和快照格式不变。复现验证：在同一 PTY 连续退出并重开 Pi（不设置 `PI_PROGRAM_STATUS`），确认每次都能协商并上报状态。
+
+Agent v76 为 LightOS 工作区新建的容器和物理机 PTY 广告 `TERM_PROGRAM=ghostty`，让 Pi 等程序按已有识别逻辑启用 Kitty 行内图片。`TERM`、图片传输范围、终端帧和快照格式不变；不设置 Pi 专用变量，不影响已有进程或独立 SSH 会话。手工验证在新窗格直接启动 Pi（不设置 `PI_IMAGE_PROTOCOL`），读取 PNG 并确认在终端内显示。

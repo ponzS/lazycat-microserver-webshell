@@ -77,7 +77,8 @@ const (
 	// v66 can move a live pane to an existing tab in the same workspace.
 	// v74 restores Kitty graphics through the existing GHOSTSNP attach path.
 	// v75 distinguishes OSC 7501 replies from queries across PTY reuse.
-	AgentProtocolVersion = "lcmd-webshell-agent-v75"
+	// v76 advertises Ghostty compatibility to new workspace panes; wire and snapshots are unchanged.
+	AgentProtocolVersion = "lcmd-webshell-agent-v76"
 
 	agentFrameBinary         = byte('B')
 	AgentFrameText           = byte('T')

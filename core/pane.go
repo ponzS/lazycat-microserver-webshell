@@ -81,6 +81,8 @@ func newTerminalPane(workspace *terminalWorkspace, paneID string, cols, rows int
 	} else {
 		command = workspace.runtime.targets.Command(launch)
 	}
+	// Advertise graphics compatibility only for panes rendered by LightOS.
+	command.Env = append(command.Environ(), "TERM_PROGRAM="+WorkspaceTerminalProgram)
 	ptyFile, err := workspace.runtime.platform.StartPTY(command)
 	if err != nil {
 		return nil, err

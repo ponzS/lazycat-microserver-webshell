@@ -74,3 +74,5 @@ v72 在现有 `/api/attachments/download` 上支持网页下载进度。浏览�
 v73 的 `/api/settings` 支持按当前账号读取和更新 `hide_stopped_instances`，默认关闭。此选项只用于列表显示，`/api/instances` 仍返回授权范围内的完整列表。v72 继续支持 attach、跨会话移动窗格、工作区恢复和快照。
 
 v74 通过原有 ghostty-snapshot-v1 恢复行内图片。v73 继续支持 attach、工作区恢复、跨标签移动和快照协商。旧 Agent 保留原有图片回放行为，不自动中断会话。
+
+v76 只更新新建工作区 PTY 的终端标识。Provider 继续支持 v75 的 attach、工作区恢复、跨标签移动和快照协商；兼容 Agent 不自动替换，既有 PTY 的环境不变。

@@ -5,6 +5,8 @@ package unix
 import (
 	"fmt"
 	"strings"
+
+	"lcmd-webshell/core"
 )
 
 func buildShellBootstrapScript(initialCWD string) string {
@@ -31,6 +33,8 @@ func buildTerminalSessionBootstrapScript(initialCWD string) string {
 		`case "$__webshell_tty" in /dev/pts/[0-9]*) printf '\033]777;webshell-tty=%s\a' "$__webshell_tty";; esac`,
 		`unset __webshell_tty`,
 		"if [ -f /run/catlink/shell-env.sh ]; then . /run/catlink/shell-env.sh; fi",
+		// Set this in the guest as well: lightosctl need not forward the host environment.
+		"export TERM_PROGRAM=" + ShellScriptQuote(core.WorkspaceTerminalProgram),
 		`export SHELL="$__webshell_shell"`,
 		buildClaudeTUIDefaultBootstrapScript(),
 		buildInitialCWDChangeScript(initialCWD),
